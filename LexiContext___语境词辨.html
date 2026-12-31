@@ -1,0 +1,1919 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>LexiContext · 语境词辨</title>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --border: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --text: #18181b;
+      --text-secondary: #52525b;
+      --text-muted: #a1a1aa;
+      --accent-50: #f4f7f9;
+      --accent-100: #e5edf1;
+      --accent-200: #cbdce4;
+      --accent-600: #3e5b6b;
+      --accent-700: #2e4654;
+      --ok-bg: #f2f8f5;
+      --ok-border: #cfe5d8;
+      --ok-text: #23573d;
+      --warn-bg: #fbf8f0;
+      --warn-border: #e6d9b8;
+      --warn-text: #7a5614;
+      --err-bg: #fdf4f4;
+      --err-border: #ebd1d1;
+      --err-text: #8b3232;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+        "Microsoft YaHei", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.5;
+    }
+    button, input { font-family: inherit; }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    /* Header */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      max-width: 768px;
+      margin: 0 auto;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      text-align: left;
+    }
+    .brand-logo {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: #18181b;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: -0.02em;
+    }
+    .brand-title { font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.1; }
+    .brand-sub { font-size: 11px; color: var(--text-muted); line-height: 1.1; margin-top: 2px; }
+    .lv-pill {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: #fafafa;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    @media (min-width: 640px) { .lv-pill { display: inline-flex; } }
+
+    .nav {
+      display: inline-flex;
+      background: #f4f4f5;
+      padding: 2px;
+      border-radius: 8px;
+      gap: 2px;
+    }
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .nav-btn.active {
+      background: #fff;
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+    .badge-count {
+      background: #18181b;
+      color: #fff;
+      font-size: 10px;
+      padding: 0 5px;
+      border-radius: 999px;
+      line-height: 16px;
+    }
+    .account-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .account-btn:hover { background: #f4f4f5; }
+    .account-btn.synced {
+      border-color: var(--accent-200);
+      background: var(--accent-50);
+      color: var(--accent-700);
+    }
+
+    /* Main Container */
+    .main {
+      max-width: 768px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .mode-group {
+      display: inline-flex;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .mode-btn.active { background: #18181b; color: #fff; }
+    .meta-info { font-size: 12px; color: var(--text-secondary); }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.025);
+    }
+    @media (min-width: 640px) { .card { padding: 26px; } }
+
+    .tag-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tags-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .tag {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--accent-50);
+      color: var(--accent-700);
+    }
+    .tag-outline {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      background: #fff;
+    }
+    .tag-revenge {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: #f4f4f5;
+      color: var(--text);
+    }
+    .tts-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .tts-btn:hover { background: #f4f4f5; color: var(--text); }
+
+    .prompt-area { margin-top: 18px; }
+    .prompt-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text);
+    }
+    .prompt-sub {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+    .sentence-en {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 500;
+      line-height: 1.65;
+      color: var(--text);
+    }
+    .sentence-zh {
+      margin: 10px 0 0;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+    .hl-word {
+      background: var(--accent-100);
+      color: var(--accent-700);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-weight: 600;
+    }
+    .blank-slot {
+      display: inline-block;
+      min-width: 78px;
+      border-bottom: 2px solid #18181b;
+      padding: 0 6px;
+      text-align: center;
+      color: var(--accent-700);
+      font-weight: 600;
+    }
+
+    /* Options */
+    .options-list {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .opt-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .opt-btn:hover:not(:disabled) { border-color: #a1a1aa; background: #fafafa; }
+    .opt-btn.selected {
+      border-color: #18181b;
+      background: var(--accent-50);
+      box-shadow: inset 0 0 0 1px #18181b;
+    }
+    .opt-btn.correct { border-color: #9cc3ae; background: var(--ok-bg); color: var(--ok-text); }
+    .opt-btn.wrong { border-color: #dfb3b3; background: var(--err-bg); color: var(--err-text); }
+    .opt-btn.dim { border-color: #f4f4f5; background: #fafafa; color: var(--text-muted); }
+    .opt-left { display: flex; align-items: center; gap: 11px; }
+    .opt-idx {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: #fafafa;
+      color: var(--text-secondary);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .opt-btn.selected .opt-idx { background: #18181b; color: #fff; border-color: #18181b; }
+    .opt-label { font-size: 15px; font-weight: 500; }
+    .opt-sub { font-size: 12px; opacity: 0.78; margin-top: 2px; }
+    .checkbox-box {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid #d4d4d8;
+      background: #fff;
+      flex-shrink: 0;
+    }
+    .opt-btn.selected .checkbox-box { border-color: #18181b; background: #18181b; }
+
+    /* Fill Form */
+    .fill-form {
+      margin-top: 20px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .fill-input {
+      flex: 1;
+      min-width: 200px;
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 11px 14px;
+      font-size: 16px;
+      color: var(--text);
+      outline: none;
+      background: #fff;
+    }
+    .fill-input:focus { border-color: #18181b; }
+    .fill-input:disabled { background: #fafafa; color: var(--text-secondary); }
+
+    /* Primary & Secondary Buttons */
+    .btn-primary {
+      border: none;
+      background: #18181b;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 500;
+      padding: 10px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .btn-primary:hover:not(:disabled) { background: #27272a; }
+    .btn-primary:disabled { opacity: 0.38; cursor: not-allowed; }
+    .btn-secondary {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { border-color: #a1a1aa; color: var(--text); }
+
+    .card-footer {
+      margin-top: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .hint-text { font-size: 12px; color: var(--text-muted); }
+
+    /* Feedback Panel */
+    .feedback {
+      margin-top: 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      padding: 18px 20px;
+    }
+    .feedback.perfect { background: var(--ok-bg); border-color: var(--ok-border); }
+    .feedback.suboptimal { background: var(--warn-bg); border-color: var(--warn-border); }
+    .feedback.wrong { background: var(--err-bg); border-color: var(--err-border); }
+    .fb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .fb-title { margin: 0; font-size: 14px; font-weight: 600; }
+    .feedback.perfect .fb-title { color: var(--ok-text); }
+    .feedback.suboptimal .fb-title { color: var(--warn-text); }
+    .feedback.wrong .fb-title { color: var(--err-text); }
+    .fb-pill {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(255,255,255,0.85);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+    .fb-meta {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 18px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .fb-detail { margin: 10px 0 0; font-size: 14px; color: #3f3f46; }
+    .fb-actions { margin-top: 14px; display: flex; justify-content: flex-end; }
+
+    /* Cluster Box */
+    .cluster-box {
+      margin-top: 12px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .cluster-head {
+      width: 100%;
+      background: #fff;
+      border: none;
+      padding: 14px 18px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .cluster-title { font-size: 13px; font-weight: 600; color: var(--text); }
+    .cluster-summary { font-size: 12px; color: var(--text-secondary); margin-top: 3px; }
+    .cluster-list { border-top: 1px solid #f4f4f5; padding: 6px 18px 12px; }
+    .cluster-item {
+      padding: 9px 0;
+      border-bottom: 1px solid #f4f4f5;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .cluster-item:last-child { border-bottom: none; }
+    @media (min-width: 640px) {
+      .cluster-item { flex-direction: row; align-items: baseline; gap: 16px; }
+    }
+    .cluster-word { min-width: 130px; display: flex; align-items: baseline; gap: 6px; }
+    .pos-chip {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #f4f4f5;
+      color: var(--text-secondary);
+    }
+
+    /* Lexicon & Stats */
+    .search-input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 14px;
+      background: #fafafa;
+      outline: none;
+    }
+    .search-input:focus { border-color: #18181b; background: #fff; }
+    .filter-row {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip-btn {
+      border: none;
+      background: #f4f4f5;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .chip-btn.active { background: #18181b; color: #fff; }
+    .lex-list {
+      margin-top: 14px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .lex-row { padding: 14px 16px; border-bottom: 1px solid #f4f4f5; }
+    .lex-row:last-child { border-bottom: none; }
+    .lex-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (min-width: 640px) { .stat-grid { grid-template-columns: repeat(4, 1fr); } }
+    .stat-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .stat-label { font-size: 12px; color: var(--text-secondary); }
+    .stat-val { font-size: 24px; font-weight: 600; margin-top: 4px; color: var(--text); }
+    .stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .bar-row { display: flex; align-items: center; gap: 10px; font-size: 12px; margin-top: 9px; }
+    .bar-track { flex: 1; height: 9px; border-radius: 999px; background: #f4f4f5; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: #18181b; }
+    .bar-fill.arch { background: var(--accent-600); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0,0,0,0.32);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal {
+      width: 100%;
+      max-width: 400px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.12);
+    }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; }
+    .modal-title { margin: 0; font-size: 16px; font-weight: 600; }
+    .field { margin-top: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 4px; }
+    .field input {
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 13px;
+      outline: none;
+    }
+    .field input:focus { border-color: #18181b; }
+    .msg-box {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+    }
+    .msg-box.err { background: var(--err-bg); border: 1px solid var(--err-border); color: var(--err-text); }
+    .msg-box.ok { background: var(--ok-bg); border: 1px solid var(--ok-border); color: var(--ok-text); }
+    .divider { height: 1px; background: #f4f4f5; margin: 16px 0; }
+    .link-btn {
+      border: none;
+      background: none;
+      color: var(--text-secondary);
+      font-size: 12px;
+      text-decoration: underline;
+      cursor: pointer;
+      padding: 0;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    // =========================================================================
+    // 1. Supabase 连接配置（推荐把你的 Publishable Key 填在下面引号里，这样朋友打开网页直接注册登录，不用自己配）
+    //    切勿填写 sb_secret_...，只填公开的 sb_publishable_...！
+    // =========================================================================
+    const DEFAULT_SUPABASE_URL = 'https://nrrxvudqrrakeatobtde.supabase.co';
+    const DEFAULT_SUPABASE_KEY ='sb_publishable_L1NDwAO3u6POrxpYMAn82A_VFO49cqG'; // <-- 在 GitHub 编辑本文件时，把 sb_publishable_... 粘贴进引号里
+
+    // =========================================================================
+    // 2. SRS 与 CAT 调度参数（集中可调，方便后续二次修改）
+    // =========================================================================
+    const SRS_CONFIG = {
+      MAX_MASTERY: 5,
+      INTERVAL_HOURS: { 0: 0.25, 1: 12, 2: 48, 3: 144, 4: 360, 5: 2160 },
+      REVENGE_DELAY_MIN: 3,
+      REVENGE_DELAY_MAX: 6,
+      MAX_REVENGE_QUEUE_SIZE: 12,
+    };
+
+    const CAT_CONFIG = {
+      MIN_LEVEL: 1.0,
+      MAX_LEVEL: 4.0,
+      INITIAL_LEVEL: 1.5,
+      PERFECT_STEP_BASE: 0.16,
+      STREAK_BONUS_AT: 3,
+      STREAK_BONUS_STEP: 0.12,
+      SUBOPTIMAL_STEP: 0.04,
+      WRONG_DROP_BASE: 0.35,
+      WRONG_STREAK_EXTRA: 0.2,
+    };
+
+    // =========================================================================
+    // 3. 内置精选种子词库（40 词簇 / 158 词项 / 100 例句；连接 Supabase 后自动优先读取云端）
+    // =========================================================================
+    const SEED_DATASET = {"clusters": [{"id": "cluster_affect_effect", "name_zh": "影响", "category": "synonym", "summary_zh": "affect 常作及物动词表示直接产生影响；effect 最常用作名词表示影响/结果（作动词时意为「促使/实现」）；influence 兼作动名词，侧重潜移默化或间接持久的影响。", "comparison_notes": [{"word": "affect", "pos": "v.", "nuance": "及物动词，直接接宾语，侧重外部因素对人/物产生明显变化或负面影响"}, {"word": "effect", "pos": "n.", "nuance": "名词，常搭配 have an effect on / take effect，指结果或效应"}, {"word": "influence", "pos": "v.", "nuance": "动词，侧重思想、性格、行为上的潜移默化或间接影响"}, {"word": "influence", "pos": "n.", "nuance": "名词，影响力/作用，常搭配 have an influence on"}], "tags": ["gaokao3500", "high_freq"]}, {"id": "cluster_test_exam", "name_zh": "测试 / 考试", "category": "synonym", "summary_zh": "quiz 指随堂小测验/问答；test 指常规测试、阶段测验或实验检测；exam 指正式、大型、决定性的考试（如期中/期末/高考）。", "comparison_notes": [{"word": "quiz", "pos": "n.", "nuance": "简短、非正式的随堂小测或趣味问答"}, {"word": "test", "pos": "n.", "nuance": "单元小测试、能力检验、驾照路考或实验检测"}, {"word": "exam", "pos": "n.", "nuance": "正式、规模较大的阶段性或升学考试（examination）"}], "tags": ["gaokao3500", "daily"]}, {"id": "cluster_look_see_watch", "name_zh": "看 / 观看", "category": "synonym", "summary_zh": "look 强调「看」的动作（不及物，常配 at）；see 强调「看见」的结果；watch 强调专注地看动态变化（比赛、电视）；stare 指长时间凝视/盯着看；glance 指匆匆瞥一眼。", "comparison_notes": [{"word": "look", "pos": "v.", "nuance": "侧重「把视线转向某处」的动作，后接宾语需加 at"}, {"word": "see", "pos": "v.", "nuance": "侧重视觉结果「看到/见到」，也可指看电影、看医生"}, {"word": "watch", "pos": "v.", "nuance": "专注地观看动态过程（球赛、表演、电视、观察变化）"}, {"word": "stare", "pos": "v.", "nuance": "睁大眼睛长时间盯着看、凝视（常配 at）"}, {"word": "glance", "pos": "v.", "nuance": "快速、匆匆地扫一眼或瞥一眼（常配 at）"}], "tags": ["gaokao3500", "daily"]}, {"id": "cluster_say_speak_talk_tell", "name_zh": "说 / 讲 / 告诉", "category": "synonym", "summary_zh": "say 强调说话的具体内容；speak 侧重开口发声、说某种语言或正式演讲；talk 侧重双向交谈聊天；tell 强调把信息「告诉/告知」某人（常接双宾语）。", "comparison_notes": [{"word": "say", "pos": "v.", "nuance": "后直接接说话的内容（不说 say sb sth）"}, {"word": "speak", "pos": "v.", "nuance": "说某种语言（speak English）、作演讲或强调开口能力"}, {"word": "talk", "pos": "v.", "nuance": "双方交流、聊天（talk with/to sb about sth）"}, {"word": "tell", "pos": "v.", "nuance": "告知、讲述故事/真相（tell sb sth / tell the truth）"}], "tags": ["gaokao3500", "daily"]}, {"id": "cluster_cost_spend_take_pay", "name_zh": "花费（时间 / 金钱）", "category": "synonym", "summary_zh": "spend 主语必须是人（时间/金钱皆可）；pay 主语是人且常配 for（仅指付钱）；cost 主语是物（花费金钱或代价）；take 常用于 It takes sb time to do sth（花费时间）。", "comparison_notes": [{"word": "spend", "pos": "v.", "nuance": "人作主语，花时间或金钱：spend time/money on sth / (in) doing"}, {"word": "cost", "pos": "v.", "nuance": "物作主语，某物值多少钱或付出代价：sth costs (sb) money"}, {"word": "take", "pos": "v.", "nuance": "多指花费时间，常用形式主语 It takes sb time to do sth"}, {"word": "pay", "pos": "v.", "nuance": "人作主语，支付款项：pay (money) for sth"}], "tags": ["gaokao3500", "high_freq"]}, {"id": "cluster_bring_take_fetch", "name_zh": "带来 / 带走 / 去取", "category": "synonym", "summary_zh": "bring 指由远及近「带来」；take 指由近及远「带走」；fetch 指去某处拿了再带回来（往返）；carry 强调手提肩扛的「携带/搬运」，无方向性。", "comparison_notes": [{"word": "bring", "pos": "v.", "nuance": "由别处带到说话人所在处（朝这里来）"}, {"word": "take", "pos": "v.", "nuance": "从说话人所在处带往别处（往外拿走）"}, {"word": "fetch", "pos": "v.", "nuance": "去某地取某物再带回来（一去一回）"}, {"word": "carry", "pos": "v.", "nuance": "搬运、随身携带，强调负重而非方向"}], "tags": ["gaokao3500", "daily"]}, {"id": "cluster_borrow_lend_keep", "name_zh": "借（借入 / 借出 / 续借）", "category": "synonym", "summary_zh": "borrow 是向别人借进来（borrow from）；lend 是把东西借出去（lend to）；两者都是瞬间动词，若与「一段时间」连用必须用 keep。", "comparison_notes": [{"word": "borrow", "pos": "v.", "nuance": "借入（borrow sth from sb），瞬间动词"}, {"word": "lend", "pos": "v.", "nuance": "借出（lend sth to sb / lend sb sth），瞬间动词"}, {"word": "keep", "pos": "v.", "nuance": "保存/借用一段时间（可与 for two weeks 连用）"}], "tags": ["gaokao3500", "daily"]}, {"id": "cluster_win_beat_defeat", "name_zh": "赢得 / 打败", "category": "synonym", "summary_zh": "win 后接比赛、奖品、战争或荣誉；beat 和 defeat 后接竞争对手或敌方队伍，其中 defeat 语气更正式。", "comparison_notes": [{"word": "win", "pos": "v.", "nuance": "宾语是比赛、奖项、胜利（win the game / prize）"}, {"word": "beat", "pos": "v.", "nuance": "宾语是对手/队伍（beat the opponent），日常与体育常用"}, {"word": "defeat", "pos": "v.", "nuance": "宾语是对手/军队，较正式，常用于战争、选举或重大赛事"}], "tags": ["gaokao3500", "high_freq"]}, {"id": "cluster_raise_rise_arise", "name_zh": "上升 / 举起 / 出现 / 唤起", "category": "synonym", "summary_zh": "rise 不及物（自行上升、日出、涨价）；raise 及物（人为举起、抚养、筹款）；arise 不及物（问题/困难出现）；arouse 及物（唤起情感、激起兴趣）。", "comparison_notes": [{"word": "rise", "pos": "v.", "nuance": "不及物动词，事物自行上升（太阳升起、物价上涨）"}, {"word": "raise", "pos": "v.", "nuance": "及物动词，人为举起、提高、抚养、筹集资金"}, {"word": "arise", "pos": "v.", "nuance": "不及物动词，抽象问题、分歧或机会「出现/产生」"}, {"word": "arouse", "pos": "v.", "nuance": "及物动词，唤起某种情绪、怀疑或兴趣"}], "tags": ["gaokao3500", "high_freq"]}, {"id": "cluster_fit_suit_match", "name_zh": "适合 / 相配", "category": "synonym", "summary_zh": "fit 指尺寸、大小、形状合身；suit 指颜色、款式、时间或条件适合某人；match 指两个事物在风格、颜色或水平上相互协调搭配。", "comparison_notes": [{"word": "fit", "pos": "v.", "nuance": "侧重尺码、大小、空间刚好合适"}, {"word": "suit", "pos": "v.", "nuance": "侧重风格、颜色、时间或需求适合某人"}, {"word": "match", "pos": "v.", "nuance": "侧重两件物品相互搭配、相称"}], "tags": ["gaokao3500", "daily"]}, {"id": "cluster_receive_accept", "name_zh": "收到 / 接受", "category": "synonym", "summary_zh": "receive 仅表示客观上「收到」，不代表同意；accept 表示主观上愿意「接受/认可」。", "comparison_notes": [{"word": "receive", "pos": "v.", "nuance": "客观收到信件、礼物或邀请，不涉及主观意愿"}, {"word": "accept", "pos": "v.", "nuance": "主观上同意并接受礼物、建议、道歉或工作邀请"}], "tags": ["gaokao3500", "daily"]}, {"id": "cluster_damage_destroy_ruin", "name_zh": "损坏 / 摧毁 / 毁掉", "category": "synonym", "summary_zh": "damage 指部分损坏，通常可修复；destroy 指彻底摧毁，无法复原；ruin 侧重把原本美好的事物（计划、声誉、假期、建筑）彻底糟蹋或毁坏。", "comparison_notes": [{"word": "damage", "pos": "v.", "nuance": "局部受损，往往可以修理恢复"}, {"word": "destroy", "pos": "v.", "nuance": "彻底毁灭、夷为平地，无法修复"}, {"word": "ruin", "pos": "v.", "nuance": "把价值、美感、计划或前途彻底毁掉/破坏殆尽"}], "tags": ["gaokao3500", "high_freq"]}, {"id": "cluster_discover_invent_create", "name_zh": "发现 / 发明 / 创造", "category": "synonym", "summary_zh": "discover 指发现客观早已存在但此前未知的事物（行星、规律）；invent 指造出前所未有的工具或方法；create 指艺术、思想或全新事物的创作与创造。", "comparison_notes": [{"word": "discover", "pos": "v.", "nuance": "发现原本就存在的新大陆、化学元素或自然规律"}, {"word": "invent", "pos": "v.", "nuance": "发明之前不存在的机器、设备或技术"}, {"word": "create", "pos": "v.", "nuance": "创造艺术作品、就业机会或全新氛围"}], "tags": ["gaokao3500"]}, {"id": "cluster_cure_treat_heal", "name_zh": "治疗 / 治愈 / 愈合", "category": "synonym", "summary_zh": "treat 强调医生「诊治」的过程，不一定治好；cure 强调「彻底治愈」疾病或改掉坏习惯；heal 多指伤口、骨折或心灵创伤的自然「愈合」。", "comparison_notes": [{"word": "treat", "pos": "v.", "nuance": "强调医疗过程（治疗病人），不保证痊愈"}, {"word": "cure", "pos": "v.", "nuance": "强调结果：彻底治好疾病（cure sb of sth）或矫正恶习"}, {"word": "heal", "pos": "v.", "nuance": "多指外伤、烧伤或心理创伤逐渐愈合"}], "tags": ["gaokao3500", "daily"]}, {"id": "cluster_trip_journey_tour_voyage", "name_zh": "旅行 / 旅程", "category": "synonym", "summary_zh": "trip 指短途往返出行或出差；journey 侧重长距离、耗时较久的陆路行程（也可喻人生旅程）；tour 指多地巡回观光游览；voyage 特指海上航行或太空航行。", "comparison_notes": [{"word": "trip", "pos": "n.", "nuance": "短途旅行、周末出游或商务出差（business trip）"}, {"word": "journey", "pos": "n.", "nuance": "较长距离的陆路行程或抽象的人生旅程"}, {"word": "tour", "pos": "n.", "nuance": "依次游览多个景点的观光团或巡演"}, {"word": "voyage", "pos": "n.", "nuance": "海上远航或太空航行"}], "tags": ["gaokao3500", "daily"]}, {"id": "cluster_job_career", "name_zh": "工作 / 职业 / 事业", "category": "synonym", "summary_zh": "job 可数，指具体的一份受雇岗位；work 不可数，泛指体力或脑力劳动；career 指伴随终生的职业生涯与事业；profession 指需要专业学历或资格认证的专门职业（医生、律师）。", "comparison_notes": [{"word": "job", "pos": "n.", "nuance": "可数名词，具体的一份工作岗位（find a job）"}, {"word": "work", "pos": "n.", "nuance": "不可数名词，泛指劳动、上班事务（go to work）"}, {"word": "career", "pos": "n.", "nuance": "长期发展的职业生涯与个人事业"}, {"word": "profession", "pos": "n.", "nuance": "需要专业训练与执照的行业（如医疗、法律、教学）"}], "tags": ["gaokao3500", "daily"]}, {"id": "cluster_scene_scenery_sight_view", "name_zh": "风景 / 景色 / 场景", "category": "synonym", "summary_zh": "scenery 不可数，指某地区整体的自然风光；view 指从特定窗口或高处望见的视野景色；sight 常指眼前看到的景象或复数 sights 名胜古迹；scene 指包含人物活动的局部画面、事发现场或戏剧一幕。", "comparison_notes": [{"word": "scenery", "pos": "n.", "nuance": "不可数名词，泛指一个地区的自然山水总称"}, {"word": "view", "pos": "n.", "nuance": "从特定角度（如阳台上、山顶）看到的风景视野"}, {"word": "sight", "pos": "n.", "nuance": "映入眼帘的奇观/景象；复数 sights 指旅游名胜"}, {"word": "scene", "pos": "n.", "nuance": "带有动态/人物的场景、事故现场或影视一幕"}], "tags": ["gaokao3500"]}, {"id": "cluster_accident_incident_event", "name_zh": "事故 / 事件 / 大事", "category": "synonym", "summary_zh": "accident 指意外造成伤亡或损失的事故（车祸等）；incident 指日常小插曲或引发关注的政治/治安冲突事件；event 指有重要意义的大事、公开活动或体育比赛项目。", "comparison_notes": [{"word": "accident", "pos": "n.", "nuance": "突发且往往带来伤害或损坏的意外事故"}, {"word": "incident", "pos": "n.", "nuance": "不寻常的小插曲、摩擦或外交/治安事变"}, {"word": "event", "pos": "n.", "nuance": "重大历史事件、重要活动或体育赛事项目"}], "tags": ["gaokao3500"]}, {"id": "cluster_adapt_adopt_adjust", "name_zh": "适应 / 采纳 / 调整", "category": "confusable", "summary_zh": "adapt (to) 指适应新环境或改编作品；adopt 指收养孩子或正式采纳方案；adjust (to) 指微调仪器、参数或习惯以适应。", "comparison_notes": [{"word": "adapt", "pos": "v.", "nuance": "适应新环境（adapt to）或改编剧本/小说"}, {"word": "adopt", "pos": "v.", "nuance": "正式采纳政策/方法，或收养子女"}, {"word": "adjust", "pos": "v.", "nuance": "微调亮度、座椅、计划或自身状态以适应"}], "tags": ["gaokao3500", "high_freq"]}, {"id": "cluster_alone_lonely", "name_zh": "独自的 / 孤独的", "category": "synonym", "summary_zh": "alone 仅描述客观状态「独自一人」，无感情色彩且通常不作前置定语；lonely 带有主观情感「寂寞、孤独的」，也可形容荒凉偏僻的地方（且以 -ly 结尾却是形容词）。", "comparison_notes": [{"word": "alone", "pos": "adj.", "nuance": "客观上独自一人（只作表语，如 live alone / be alone）"}, {"word": "lonely", "pos": "adj.", "nuance": "主观感到寂寞孤独的，或形容偏僻荒凉（-ly 形容词陷阱）"}], "tags": ["gaokao3500", "daily"]}, {"id": "cluster_historic_historical", "name_zh": "历史性的 / 历史上的", "category": "confusable", "summary_zh": "historic 强调「具有重大历史意义的、载入史册的」；historical 仅中性说明「与历史有关的、历史上真实存在过的」。", "comparison_notes": [{"word": "historic", "pos": "adj.", "nuance": "具有里程碑式历史意义的（historic moment / victory）"}, {"word": "historical", "pos": "adj.", "nuance": "与历史学科或过去事实相关的（historical novel / data）"}], "tags": ["gaokao3500", "extension"]}, {"id": "cluster_economic_economical", "name_zh": "经济的 / 节俭实惠的", "category": "confusable", "summary_zh": "economic 指宏观或贸易层面的「经济上的」；economical 指生活消费中「省钱的、节能实惠的」。", "comparison_notes": [{"word": "economic", "pos": "adj.", "nuance": "与国民经济、金融发展相关的（economic growth）"}, {"word": "economical", "pos": "adj.", "nuance": "省钱、省油、精打细算的（economical car）"}], "tags": ["gaokao3500", "extension"]}, {"id": "cluster_sensible_sensitive", "name_zh": "明智的 / 敏感的", "category": "confusable", "summary_zh": "sensible 意为「理智的、合情合理的」；sensitive 意为「敏感的、易受影响的、体贴细微的」。", "comparison_notes": [{"word": "sensible", "pos": "adj.", "nuance": "头脑清醒、明智务实的（a sensible decision）"}, {"word": "sensitive", "pos": "adj.", "nuance": "对外界刺激或情绪敏感的（sensitive to light / criticism）"}], "tags": ["gaokao3500", "high_freq"]}, {"id": "cluster_considerate_considerable", "name_zh": "体贴的 / 相当大的", "category": "confusable", "summary_zh": "considerate 形容人「体贴周到、替他人着想的」；considerable 形容数量、程度「相当可观的、大量的」。", "comparison_notes": [{"word": "considerate", "pos": "adj.", "nuance": "善解人意、替别人着想的（be considerate of others）"}, {"word": "considerable", "pos": "adj.", "nuance": "数量、金额或影响相当大的（considerable progress）"}], "tags": ["gaokao3500", "extension"]}, {"id": "cluster_pos_water", "name_zh": "一词多性：water", "category": "pos_homograph", "summary_zh": "water 作名词意为「水」，作动词意为「浇水、给……饮水」，词性必须严格绑定。", "comparison_notes": [{"word": "water", "pos": "n.", "nuance": "水（不可数）"}, {"word": "water", "pos": "v.", "nuance": "给植物浇水、给动物喂水"}], "tags": ["gaokao3500", "pos_trap"]}, {"id": "cluster_pos_book", "name_zh": "一词多性：book", "category": "pos_homograph", "summary_zh": "book 作名词是「书」，作动词是「预订（机票、酒店、座位）」。", "comparison_notes": [{"word": "book", "pos": "n.", "nuance": "书籍、本子"}, {"word": "book", "pos": "v.", "nuance": "预订（房间、车票、餐位）"}], "tags": ["gaokao3500", "pos_trap"]}, {"id": "cluster_pos_address", "name_zh": "一词多性：address", "category": "pos_homograph", "summary_zh": "address 作名词意为「地址、演说」，作动词在高考与外刊中高频考察「处理/解决（问题）」或「向……发表讲话」。", "comparison_notes": [{"word": "address", "pos": "n.", "nuance": "住址、电子邮箱地址、正式演说"}, {"word": "address", "pos": "v.", "nuance": "着手解决（问题）、向听众发表演说"}], "tags": ["gaokao3500", "pos_trap"]}, {"id": "cluster_pos_fine", "name_zh": "一词多性：fine", "category": "pos_homograph", "summary_zh": "fine 作形容词是「好的/晴朗的/精细的」，作动词是「处以罚款」，作名词是「罚金」。", "comparison_notes": [{"word": "fine", "pos": "adj.", "nuance": "良好的、晴朗的、细微精致的"}, {"word": "fine", "pos": "v.", "nuance": "对……处以罚款"}, {"word": "fine", "pos": "n.", "nuance": "罚款、罚金"}], "tags": ["gaokao3500", "pos_trap"]}, {"id": "cluster_pos_present", "name_zh": "一词多性：present", "category": "pos_homograph", "summary_zh": "present 作名词是「礼物/现在」，作形容词是「出席的/当前的」，作动词重音在后，意为「呈现/颁发/赠送」。", "comparison_notes": [{"word": "present", "pos": "n.", "nuance": "礼物；目前（at present）"}, {"word": "present", "pos": "adj.", "nuance": "出席的、在场的；当前的"}, {"word": "present", "pos": "v.", "nuance": "呈现、展示、颁发（奖项）"}], "tags": ["gaokao3500", "pos_trap"]}, {"id": "cluster_pos_object", "name_zh": "一词多性：object", "category": "pos_homograph", "summary_zh": "object 作名词意为「物体/目标/宾语」，作动词（常配 to）意为「反对」。", "comparison_notes": [{"word": "object", "pos": "n.", "nuance": "具体物体、目标"}, {"word": "object", "pos": "v.", "nuance": "反对、不赞成（object to doing sth）"}], "tags": ["gaokao3500", "pos_trap"]}, {"id": "cluster_plural_good_goods", "name_zh": "单复数变义：good / goods", "category": "plural_shift", "summary_zh": "good 作形容词是「好的」（作名词指「善/益处」），加上 s 变为复数名词 goods 后意为「货物、商品」。", "comparison_notes": [{"word": "good", "pos": "adj.", "nuance": "好的、优秀的"}, {"word": "goods", "pos": "n.", "nuance": "商品、货物（仅复数形式）"}], "tags": ["gaokao3500", "plural_trap"]}, {"id": "cluster_plural_custom_customs", "name_zh": "单复数变义：custom / customs", "category": "plural_shift", "summary_zh": "custom 单数指「风俗、习俗」，复数 customs 在机场/贸易语境中特指「海关、关税」。", "comparison_notes": [{"word": "custom", "pos": "n.", "nuance": "传统风俗、社会习俗"}, {"word": "customs", "pos": "n.", "nuance": "海关、关税（pass through customs）"}], "tags": ["gaokao3500", "plural_trap"]}, {"id": "cluster_plural_paper_papers", "name_zh": "单复数变义：paper / papers", "category": "plural_shift", "summary_zh": "paper 不可数时指「纸张」，变为复数 papers 常指「学术论文、官方文件、证件或报纸」。", "comparison_notes": [{"word": "paper", "pos": "n.", "nuance": "纸张（不可数，a piece of paper）"}, {"word": "papers", "pos": "n.", "nuance": "论文、文件、身份证明、试卷"}], "tags": ["gaokao3500", "plural_trap"]}, {"id": "cluster_plural_manner_manners", "name_zh": "单复数变义：manner / manners", "category": "plural_shift", "summary_zh": "manner 单数指「方式、方法、态度」，复数 manners 指「礼貌、礼仪、规矩」。", "comparison_notes": [{"word": "manner", "pos": "n.", "nuance": "方式、举止（in a polite manner）"}, {"word": "manners", "pos": "n.", "nuance": "礼貌、餐桌礼仪（table manners / good manners）"}], "tags": ["gaokao3500", "plural_trap"]}, {"id": "cluster_plural_arm_arms", "name_zh": "单复数变义：arm / arms", "category": "plural_shift", "summary_zh": "arm 单数指「手臂、扶手」，复数 arms 除双臂外，在新闻与历史中高频指「武器、军备」。", "comparison_notes": [{"word": "arm", "pos": "n.", "nuance": "手臂、袖子、椅子扶手"}, {"word": "arms", "pos": "n.", "nuance": "武器、军备（take up arms）"}], "tags": ["gaokao3500", "plural_trap"]}, {"id": "cluster_plural_damage_damages", "name_zh": "单复数变义：damage / damages", "category": "plural_shift", "summary_zh": "damage 不可数时指「损害、破坏」，复数 damages 在法律语境下特指「损害赔偿金」。", "comparison_notes": [{"word": "damage", "pos": "n.", "nuance": "损害、损失（cause damage to）"}, {"word": "damages", "pos": "n.", "nuance": "赔偿金（claim damages）"}], "tags": ["gaokao3500", "plural_trap"]}, {"id": "cluster_ly_adjectives", "name_zh": "-ly 结尾的形容词陷阱", "category": "ly_trap", "summary_zh": "英语中「名词 + ly」构成的大多是形容词而非副词！如 friendly、deadly、lonely、lovely、lively、costly、timely、elderly 均为 adj.。", "comparison_notes": [{"word": "friendly", "pos": "adj.", "nuance": "友好的（副词需用 in a friendly way）"}, {"word": "deadly", "pos": "adj.", "nuance": "致命的、极度危险的"}, {"word": "lively", "pos": "adj.", "nuance": "活泼的、充满生气的"}, {"word": "costly", "pos": "adj.", "nuance": "昂贵的、代价高昂的"}, {"word": "timely", "pos": "adj.", "nuance": "及时的、适时的"}], "tags": ["gaokao3500", "ly_trap"]}, {"id": "cluster_ly_hard_hardly", "name_zh": "近形副词陷阱：hard / hardly", "category": "ly_trap", "summary_zh": "hard 本身即可作副词意为「努力地、猛烈地」；hardly 并非「努力地」，而是表否定的「几乎不」。", "comparison_notes": [{"word": "hard", "pos": "adv.", "nuance": "努力地、费力地、猛烈地（study hard / rain hard）"}, {"word": "hardly", "pos": "adv.", "nuance": "几乎不、简直不（否定副词）"}], "tags": ["gaokao3500", "ly_trap"]}, {"id": "cluster_ly_late_lately", "name_zh": "近形副词陷阱：late / lately", "category": "ly_trap", "summary_zh": "late 作副词指「迟、晚」；lately 意为「最近、近来」（常与现在完成时连用）。", "comparison_notes": [{"word": "late", "pos": "adv.", "nuance": "晚、迟到（arrive late / stay up late）"}, {"word": "lately", "pos": "adv.", "nuance": "最近、近来（= recently）"}], "tags": ["gaokao3500", "ly_trap"]}, {"id": "cluster_ly_close_closely", "name_zh": "近形副词陷阱：close / closely", "category": "ly_trap", "summary_zh": "close 作副词指空间距离「靠近地」；closely 指抽象程度上的「密切地、仔细地」。", "comparison_notes": [{"word": "close", "pos": "adv.", "nuance": "空间上接近地（stand close to）"}, {"word": "closely", "pos": "adv.", "nuance": "抽象上的密切地、严密地（work closely / watch closely）"}], "tags": ["gaokao3500", "ly_trap"]}], "lexemes": [{"id": "affect__v", "word": "affect", "base_word": "affect", "pos": "v.", "phonetic": "/əˈfekt/", "meaning_zh": "影响；感动", "alt_meanings_zh": [], "cluster_id": "cluster_affect_effect", "trap_type": "synonym_nuance", "trap_note_zh": "affect 几乎总是作动词使用，切勿与名词 effect 混淆。", "nuance_zh": "及物动词，直接接宾语，多指外部因素带来明显变化", "difficulty_tier": 2, "tags": ["gaokao3500", "high_freq"]}, {"id": "effect__n", "word": "effect", "base_word": "effect", "pos": "n.", "phonetic": "/ɪˈfekt/", "meaning_zh": "影响；效果；结果", "alt_meanings_zh": [], "cluster_id": "cluster_affect_effect", "trap_type": "pos_bound", "trap_note_zh": "effect 最常作名词（have an effect on），不要当成常规的动词“影响”直接接人/物。", "nuance_zh": "名词，常与 have / bring / take 搭配", "difficulty_tier": 2, "tags": ["gaokao3500", "high_freq"]}, {"id": "effect__v", "word": "effect", "base_word": "effect", "pos": "v.", "phonetic": "/ɪˈfekt/", "meaning_zh": "促使；实现（变革）", "alt_meanings_zh": [], "cluster_id": "cluster_affect_effect", "trap_type": "pos_bound", "trap_note_zh": "effect 作动词不等于 affect，而是正式用法「促使、实现（某项改革）」。", "nuance_zh": "正式书面动词，如 effect a change（促成变革）", "difficulty_tier": 4, "tags": ["extension"]}, {"id": "influence__v", "word": "influence", "base_word": "influence", "pos": "v.", "phonetic": "/ˈɪnfluəns/", "meaning_zh": "影响；潜移默化地左右", "alt_meanings_zh": [], "cluster_id": "cluster_affect_effect", "trap_type": "synonym_nuance", "trap_note_zh": "influence 兼作动词与名词，侧重思想、性格或决策上的间接影响。", "nuance_zh": "动词，侧重潜移默化或长期引导", "difficulty_tier": 2, "tags": ["gaokao3500"]}, {"id": "influence__n", "word": "influence", "base_word": "influence", "pos": "n.", "phonetic": "/ˈɪnfluəns/", "meaning_zh": "影响力；作用", "alt_meanings_zh": [], "cluster_id": "cluster_affect_effect", "trap_type": "pos_bound", "trap_note_zh": "名词形式常用于 under the influence of 或 have an influence on。", "nuance_zh": "名词，指某人/某事具备的影响力", "difficulty_tier": 2, "tags": ["gaokao3500"]}, {"id": "test__n", "word": "test", "base_word": "test", "pos": "n.", "phonetic": "/test/", "meaning_zh": "小测试；测验；检验", "alt_meanings_zh": [], "cluster_id": "cluster_test_exam", "trap_type": "synonym_nuance", "trap_note_zh": "test 既可指单元小测，也可指医学/实验检测，正式程度低于 exam。", "nuance_zh": "侧重常规测试、小测验或能力检测", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "exam__n", "word": "exam", "base_word": "exam", "pos": "n.", "phonetic": "/ɪɡˈzæm/", "meaning_zh": "大型正式考试", "alt_meanings_zh": [], "cluster_id": "cluster_test_exam", "trap_type": "synonym_nuance", "trap_note_zh": "exam (examination) 特指期末考、入学考等规模大、正式的考试。", "nuance_zh": "正式、重要、决定性的大型考试", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "quiz__n", "word": "quiz", "base_word": "quiz", "pos": "n.", "phonetic": "/kwɪz/", "meaning_zh": "随堂小测；趣味问答", "alt_meanings_zh": [], "cluster_id": "cluster_test_exam", "trap_type": "synonym_nuance", "trap_note_zh": "quiz 规模最小、最轻松，多为课堂突击小测或知识竞赛。", "nuance_zh": "简短非正式的小测验或知识问答", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "look__v", "word": "look", "base_word": "look", "pos": "v.", "phonetic": "/lʊk/", "meaning_zh": "看（强调动作）；看起来", "alt_meanings_zh": [], "cluster_id": "cluster_look_see_watch", "trap_type": "synonym_nuance", "trap_note_zh": "look 强调主动把视线转向某处，接宾语必须加 at。", "nuance_zh": "侧重看的动作，不强调是否看清结果", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "see__v", "word": "see", "base_word": "see", "pos": "v.", "phonetic": "/siː/", "meaning_zh": "看见；见到；明白", "alt_meanings_zh": [], "cluster_id": "cluster_look_see_watch", "trap_type": "synonym_nuance", "trap_note_zh": "see 强调视觉结果「看到了」，不用于进行时表示单纯看见。", "nuance_zh": "侧重「看见」的结果", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "watch__v", "word": "watch", "base_word": "watch", "pos": "v.", "phonetic": "/wɒtʃ/", "meaning_zh": "观看（比赛/电视）；注视", "alt_meanings_zh": [], "cluster_id": "cluster_look_see_watch", "trap_type": "pos_bound", "trap_note_zh": "watch 作动词指专注观看动态画面；作名词则是「手表」。", "nuance_zh": "专注观看动态变化过程", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "watch__n", "word": "watch", "base_word": "watch", "pos": "n.", "phonetic": "/wɒtʃ/", "meaning_zh": "手表；值班", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "watch 作名词意为「手表/值班」，不要与动词「观看」混淆。", "nuance_zh": "名词：手表；守夜", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "stare__v", "word": "stare", "base_word": "stare", "pos": "v.", "phonetic": "/steə(r)/", "meaning_zh": "凝视；盯着看", "alt_meanings_zh": [], "cluster_id": "cluster_look_see_watch", "trap_type": "synonym_nuance", "trap_note_zh": "stare (at) 常带惊讶、发呆或不礼貌地长时间紧盯的意味。", "nuance_zh": "睁大眼睛长时间盯着看", "difficulty_tier": 2, "tags": ["gaokao3500"]}, {"id": "glance__v", "word": "glance", "base_word": "glance", "pos": "v.", "phonetic": "/ɡlɑːns/", "meaning_zh": "匆匆一瞥；扫视", "alt_meanings_zh": [], "cluster_id": "cluster_look_see_watch", "trap_type": "synonym_nuance", "trap_note_zh": "glance (at) 与 stare 相反，强调极短时间内的快速扫一眼。", "nuance_zh": "快速、短暂地看一眼", "difficulty_tier": 3, "tags": ["gaokao3500"]}, {"id": "say__v", "word": "say", "base_word": "say", "pos": "v.", "phonetic": "/seɪ/", "meaning_zh": "说（后接具体内容）", "alt_meanings_zh": [], "cluster_id": "cluster_say_speak_talk_tell", "trap_type": "synonym_nuance", "trap_note_zh": "say 后不能直接加人（错误：say him），只能加说话内容或 say to sb。", "nuance_zh": "强调说出的具体话语内容", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "speak__v", "word": "speak", "base_word": "speak", "pos": "v.", "phonetic": "/spiːk/", "meaning_zh": "讲（语言）；发言", "alt_meanings_zh": [], "cluster_id": "cluster_say_speak_talk_tell", "trap_type": "synonym_nuance", "trap_note_zh": "说某种语言只能用 speak（speak Chinese），正式发言也用 speak。", "nuance_zh": "说某门语言或作正式发言", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "talk__v", "word": "talk", "base_word": "talk", "pos": "v.", "phonetic": "/tɔːk/", "meaning_zh": "交谈；聊天", "alt_meanings_zh": [], "cluster_id": "cluster_say_speak_talk_tell", "trap_type": "synonym_nuance", "trap_note_zh": "talk 是不及物动词，强调双方互动对话（talk with/to sb）。", "nuance_zh": "双方交流、聊天讨论", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "tell__v", "word": "tell", "base_word": "tell", "pos": "v.", "phonetic": "/tel/", "meaning_zh": "告诉；讲述；分辨", "alt_meanings_zh": [], "cluster_id": "cluster_say_speak_talk_tell", "trap_type": "synonym_nuance", "trap_note_zh": "tell 常接双宾语（tell sb sth），也用于 tell a lie / tell the truth。", "nuance_zh": "把信息告知某人或讲故事", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "spend__v", "word": "spend", "base_word": "spend", "pos": "v.", "phonetic": "/spend/", "meaning_zh": "花费（时间/金钱，人作主语）", "alt_meanings_zh": [], "cluster_id": "cluster_cost_spend_take_pay", "trap_type": "synonym_nuance", "trap_note_zh": "spend 主语必须是人，搭配 on sth 或 (in) doing sth。", "nuance_zh": "人作主语，花时间或金钱", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "cost__v", "word": "cost", "base_word": "cost", "pos": "v.", "phonetic": "/kɒst/", "meaning_zh": "花费；值（钱/代价，物作主语）", "alt_meanings_zh": [], "cluster_id": "cluster_cost_spend_take_pay", "trap_type": "synonym_nuance", "trap_note_zh": "cost 主语必须是物或事情，不能用人作主语！", "nuance_zh": "物作主语，花费金钱或付出代价", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "take__v", "word": "take", "base_word": "take", "pos": "v.", "phonetic": "/teɪk/", "meaning_zh": "耗费（时间）；带走", "alt_meanings_zh": [], "cluster_id": "cluster_cost_spend_take_pay", "trap_type": "synonym_nuance", "trap_note_zh": "表示耗时常用 It takes sb some time to do sth。", "nuance_zh": "常以 It 或事件作主语表示花费时间", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "pay__v", "word": "pay", "base_word": "pay", "pos": "v.", "phonetic": "/peɪ/", "meaning_zh": "支付；付款", "alt_meanings_zh": [], "cluster_id": "cluster_cost_spend_take_pay", "trap_type": "synonym_nuance", "trap_note_zh": "pay 主语是人，为某物付款必须配介词 for（pay for）。", "nuance_zh": "人作主语，支付钱款", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "bring__v", "word": "bring", "base_word": "bring", "pos": "v.", "phonetic": "/brɪŋ/", "meaning_zh": "带来；取来（朝说话人方向）", "alt_meanings_zh": [], "cluster_id": "cluster_bring_take_fetch", "trap_type": "synonym_nuance", "trap_note_zh": "bring 方向是由远及近（带到这里来），与 take 方向相反。", "nuance_zh": "由别处带到说话人身边", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "fetch__v", "word": "fetch", "base_word": "fetch", "pos": "v.", "phonetic": "/fetʃ/", "meaning_zh": "去取来；去接来（往返）", "alt_meanings_zh": [], "cluster_id": "cluster_bring_take_fetch", "trap_type": "synonym_nuance", "trap_note_zh": "fetch 强调「走过去拿，再带回来」的往返过程。", "nuance_zh": "一去一回把人或物取来", "difficulty_tier": 3, "tags": ["gaokao3500"]}, {"id": "carry__v", "word": "carry", "base_word": "carry", "pos": "v.", "phonetic": "/ˈkæri/", "meaning_zh": "搬运；随身携带", "alt_meanings_zh": [], "cluster_id": "cluster_bring_take_fetch", "trap_type": "synonym_nuance", "trap_note_zh": "carry 不强调来去方向，强调手提肩扛的负载动作。", "nuance_zh": "无方向性，侧重负重携带", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "borrow__v", "word": "borrow", "base_word": "borrow", "pos": "v.", "phonetic": "/ˈbɒrəʊ/", "meaning_zh": "借入（向别人借）", "alt_meanings_zh": [], "cluster_id": "cluster_borrow_lend_keep", "trap_type": "synonym_nuance", "trap_note_zh": "borrow 是借进来，搭配 borrow sth from sb，不能接一段时间。", "nuance_zh": "向他人借进东西（borrow from）", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "lend__v", "word": "lend", "base_word": "lend", "pos": "v.", "phonetic": "/lend/", "meaning_zh": "借出（借给别人）", "alt_meanings_zh": [], "cluster_id": "cluster_borrow_lend_keep", "trap_type": "synonym_nuance", "trap_note_zh": "lend 是借出去，搭配 lend sth to sb，切勿与 borrow 搞反方向。", "nuance_zh": "把自己的东西借给他人（lend to）", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "keep__v", "word": "keep", "base_word": "keep", "pos": "v.", "phonetic": "/kiːp/", "meaning_zh": "保留；借用（延续一段时间）", "alt_meanings_zh": [], "cluster_id": "cluster_borrow_lend_keep", "trap_type": "synonym_nuance", "trap_note_zh": "句中出现 for two weeks 等时间段时，必须用延续性动词 keep 而非 borrow。", "nuance_zh": "延续性动词，可与一段时间连用", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "win__v", "word": "win", "base_word": "win", "pos": "v.", "phonetic": "/wɪn/", "meaning_zh": "赢得（比赛/奖品/荣誉）", "alt_meanings_zh": [], "cluster_id": "cluster_win_beat_defeat", "trap_type": "synonym_nuance", "trap_note_zh": "win 后不能接对手（错：win him），只能接比赛或奖项。", "nuance_zh": "宾语为比赛、奖牌或胜利", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "beat__v", "word": "beat", "base_word": "beat", "pos": "v.", "phonetic": "/biːt/", "meaning_zh": "打败（对手）；敲打", "alt_meanings_zh": [], "cluster_id": "cluster_win_beat_defeat", "trap_type": "synonym_nuance", "trap_note_zh": "beat 后接被击败的人或队伍（beat Class 2），不要误用 win。", "nuance_zh": "宾语为竞争对手，口语与体育高频", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "defeat__v", "word": "defeat", "base_word": "defeat", "pos": "v.", "phonetic": "/dɪˈfiːt/", "meaning_zh": "击败；战胜（较正式）", "alt_meanings_zh": [], "cluster_id": "cluster_win_beat_defeat", "trap_type": "synonym_nuance", "trap_note_zh": "defeat 同样接对手，但语体比 beat 更正式，常用于战争或重大对决。", "nuance_zh": "正式场合击败敌军、对手或困难", "difficulty_tier": 3, "tags": ["gaokao3500"]}, {"id": "rise__v", "word": "rise", "base_word": "rise", "pos": "v.", "phonetic": "/raɪz/", "meaning_zh": "上升；升起；上涨（不及物）", "alt_meanings_zh": [], "cluster_id": "cluster_raise_rise_arise", "trap_type": "synonym_nuance", "trap_note_zh": "rise 是不及物动词，后面不能直接接宾语！", "nuance_zh": "不及物，主语自行上升（日出、温度/物价涨）", "difficulty_tier": 2, "tags": ["gaokao3500", "high_freq"]}, {"id": "raise__v", "word": "raise", "base_word": "raise", "pos": "v.", "phonetic": "/reɪz/", "meaning_zh": "举起；提高；抚养；筹款（及物）", "alt_meanings_zh": [], "cluster_id": "cluster_raise_rise_arise", "trap_type": "synonym_nuance", "trap_note_zh": "raise 是及物动词，必须接宾语（raise your hand / raise money）。", "nuance_zh": "及物，人为使某物升高、抚养或筹资", "difficulty_tier": 2, "tags": ["gaokao3500", "high_freq"]}, {"id": "arise__v", "word": "arise", "base_word": "arise", "pos": "v.", "phonetic": "/əˈraɪz/", "meaning_zh": "出现；产生（问题/情况）", "alt_meanings_zh": [], "cluster_id": "cluster_raise_rise_arise", "trap_type": "synonym_nuance", "trap_note_zh": "arise 不及物，主语常为 problem / difficulty / conflict 等抽象词。", "nuance_zh": "不及物，抽象问题或机会突然出现", "difficulty_tier": 3, "tags": ["gaokao3500", "high_freq"]}, {"id": "arouse__v", "word": "arouse", "base_word": "arouse", "pos": "v.", "phonetic": "/əˈraʊz/", "meaning_zh": "唤起；激起（兴趣/怀疑）", "alt_meanings_zh": [], "cluster_id": "cluster_raise_rise_arise", "trap_type": "synonym_nuance", "trap_note_zh": "arouse 是及物动词，常接 interest / curiosity / suspicion 等情感词。", "nuance_zh": "及物，激起情绪、兴趣或警觉", "difficulty_tier": 3, "tags": ["gaokao3500"]}, {"id": "fit__v", "word": "fit", "base_word": "fit", "pos": "v.", "phonetic": "/fɪt/", "meaning_zh": "合身；尺寸大小合适", "alt_meanings_zh": [], "cluster_id": "cluster_fit_suit_match", "trap_type": "synonym_nuance", "trap_note_zh": "fit 专指衣服鞋帽的尺码大小或空间尺寸刚好合适。", "nuance_zh": "侧重尺寸、大小、形状匹配", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "suit__v", "word": "suit", "base_word": "suit", "pos": "v.", "phonetic": "/suːt/", "meaning_zh": "适合（颜色/款式/时间/需求）", "alt_meanings_zh": [], "cluster_id": "cluster_fit_suit_match", "trap_type": "pos_bound", "trap_note_zh": "suit 作动词强调款式、颜色或时间适合某人；作名词指「西装」。", "nuance_zh": "侧重风格、颜色、日程适合某人", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "suit__n", "word": "suit", "base_word": "suit", "pos": "n.", "phonetic": "/suːt/", "meaning_zh": "西装；套装", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "suit 作名词是「一套西装」，注意与动词「适合」区分词性。", "nuance_zh": "名词：西服套装", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "match__v", "word": "match", "base_word": "match", "pos": "v.", "phonetic": "/mætʃ/", "meaning_zh": "相配；与……协调", "alt_meanings_zh": [], "cluster_id": "cluster_fit_suit_match", "trap_type": "pos_bound", "trap_note_zh": "match 作动词强调两件物品互相搭配协调；作名词指「比赛/火柴」。", "nuance_zh": "两个事物在颜色或风格上彼此协调", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "match__n", "word": "match", "base_word": "match", "pos": "n.", "phonetic": "/mætʃ/", "meaning_zh": "比赛；火柴", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "match 作名词指「比赛/火柴」，不同于动词「相配」。", "nuance_zh": "名词：体育比赛或火柴", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "receive__v", "word": "receive", "base_word": "receive", "pos": "v.", "phonetic": "/rɪˈsiːv/", "meaning_zh": "收到；接到（客观动作）", "alt_meanings_zh": [], "cluster_id": "cluster_receive_accept", "trap_type": "synonym_nuance", "trap_note_zh": "receive 只是客观上收到，并不表示主观答应接受。", "nuance_zh": "客观收到，不含同意与否的态度", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "accept__v", "word": "accept", "base_word": "accept", "pos": "v.", "phonetic": "/əkˈsept/", "meaning_zh": "接受；认可（主观同意）", "alt_meanings_zh": [], "cluster_id": "cluster_receive_accept", "trap_type": "synonym_nuance", "trap_note_zh": "accept 强调心里愿意接受（如接受礼物、邀请、道歉）。", "nuance_zh": "主观认可并欣然接受", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "damage__v", "word": "damage", "base_word": "damage", "pos": "v.", "phonetic": "/ˈdæmɪdʒ/", "meaning_zh": "损坏；损伤（部分可修复）", "alt_meanings_zh": [], "cluster_id": "cluster_damage_destroy_ruin", "trap_type": "synonym_nuance", "trap_note_zh": "damage 多指局部受损，通常还能修理恢复。", "nuance_zh": "部分损坏，程度轻于 destroy", "difficulty_tier": 2, "tags": ["gaokao3500"]}, {"id": "destroy__v", "word": "destroy", "base_word": "destroy", "pos": "v.", "phonetic": "/dɪˈstrɔɪ/", "meaning_zh": "摧毁；毁灭（彻底无法复原）", "alt_meanings_zh": [], "cluster_id": "cluster_damage_destroy_ruin", "trap_type": "synonym_nuance", "trap_note_zh": "destroy 强调彻底毁灭、化为乌有，几乎无法修复。", "nuance_zh": "彻底摧毁，不可逆转", "difficulty_tier": 2, "tags": ["gaokao3500"]}, {"id": "ruin__v", "word": "ruin", "base_word": "ruin", "pos": "v.", "phonetic": "/ˈruːɪn/", "meaning_zh": "毁坏；糟蹋（计划/假期/前途）", "alt_meanings_zh": [], "cluster_id": "cluster_damage_destroy_ruin", "trap_type": "synonym_nuance", "trap_note_zh": "ruin 尤其常用于把好好的假期、名声、心情或建筑彻底毁掉。", "nuance_zh": "毁掉原本美好的价值、计划或前途", "difficulty_tier": 3, "tags": ["gaokao3500"]}, {"id": "discover__v", "word": "discover", "base_word": "discover", "pos": "v.", "phonetic": "/dɪˈskʌvə(r)/", "meaning_zh": "发现（原本存在的事物）", "alt_meanings_zh": [], "cluster_id": "cluster_discover_invent_create", "trap_type": "synonym_nuance", "trap_note_zh": "discover 用于客观早已存在但人类刚找到的事物（如新星、遗址）。", "nuance_zh": "发现原本存在但未知的事物", "difficulty_tier": 2, "tags": ["gaokao3500"]}, {"id": "invent__v", "word": "invent", "base_word": "invent", "pos": "v.", "phonetic": "/ɪnˈvent/", "meaning_zh": "发明（前所未有的工具/方法）", "alt_meanings_zh": [], "cluster_id": "cluster_discover_invent_create", "trap_type": "synonym_nuance", "trap_note_zh": "invent 指靠智慧造出世界上原本没有的装置或技术。", "nuance_zh": "发明前所未有的机器或技术", "difficulty_tier": 2, "tags": ["gaokao3500"]}, {"id": "create__v", "word": "create", "base_word": "create", "pos": "v.", "phonetic": "/kriˈeɪt/", "meaning_zh": "创造；创作", "alt_meanings_zh": [], "cluster_id": "cluster_discover_invent_create", "trap_type": "synonym_nuance", "trap_note_zh": "create 侧重艺术创作或创造抽象价值（如工作岗位、氛围）。", "nuance_zh": "艺术创作或创造新价值/机会", "difficulty_tier": 2, "tags": ["gaokao3500"]}, {"id": "treat__v", "word": "treat", "base_word": "treat", "pos": "v.", "phonetic": "/triːt/", "meaning_zh": "治疗（过程）；对待；款待", "alt_meanings_zh": [], "cluster_id": "cluster_cure_treat_heal", "trap_type": "pos_bound", "trap_note_zh": "treat 仅强调医治的过程，不一定痊愈；作名词时指「款待/乐事」。", "nuance_zh": "强调诊治过程，不保证治愈结果", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "treat__n", "word": "treat", "base_word": "treat", "pos": "n.", "phonetic": "/triːt/", "meaning_zh": "款待；请客；乐事", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "treat 作名词意为「请客/款待」（It's my treat 我请客）。", "nuance_zh": "名词：款待、请客", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "cure__v", "word": "cure", "base_word": "cure", "pos": "v.", "phonetic": "/kjʊə(r)/", "meaning_zh": "治愈（疾病）；矫正（恶习）", "alt_meanings_zh": [], "cluster_id": "cluster_cure_treat_heal", "trap_type": "synonym_nuance", "trap_note_zh": "cure 强调治好的结果，常配 cure sb of a disease。", "nuance_zh": "彻底治好疾病或改掉坏毛病", "difficulty_tier": 2, "tags": ["gaokao3500"]}, {"id": "heal__v", "word": "heal", "base_word": "heal", "pos": "v.", "phonetic": "/hiːl/", "meaning_zh": "（伤口/创伤）愈合；治愈", "alt_meanings_zh": [], "cluster_id": "cluster_cure_treat_heal", "trap_type": "synonym_nuance", "trap_note_zh": "heal 多指外伤、刀伤、骨折或心理创伤的自然愈合。", "nuance_zh": "伤口或心灵创伤慢慢愈合", "difficulty_tier": 3, "tags": ["gaokao3500"]}, {"id": "trip__n", "word": "trip", "base_word": "trip", "pos": "n.", "phonetic": "/trɪp/", "meaning_zh": "短途旅行；出差", "alt_meanings_zh": [], "cluster_id": "cluster_trip_journey_tour_voyage", "trap_type": "synonym_nuance", "trap_note_zh": "trip 最常指周末短途出游、郊游或商务出差。", "nuance_zh": "短途往返出行或出差", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "journey__n", "word": "journey", "base_word": "journey", "pos": "n.", "phonetic": "/ˈdʒɜːni/", "meaning_zh": "长途旅程；行程", "alt_meanings_zh": [], "cluster_id": "cluster_trip_journey_tour_voyage", "trap_type": "synonym_nuance", "trap_note_zh": "journey 侧重较长距离的陆路奔波，也常比喻人生旅程。", "nuance_zh": "距离较长、耗时较久的旅程", "difficulty_tier": 2, "tags": ["gaokao3500"]}, {"id": "tour__n", "word": "tour", "base_word": "tour", "pos": "n.", "phonetic": "/tʊə(r)/", "meaning_zh": "观光游览；巡演", "alt_meanings_zh": [], "cluster_id": "cluster_trip_journey_tour_voyage", "trap_type": "synonym_nuance", "trap_note_zh": "tour 强调按路线参观多个地点（a guided tour / world tour）。", "nuance_zh": "多站式观光游览或巡回演出", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "voyage__n", "word": "voyage", "base_word": "voyage", "pos": "n.", "phonetic": "/ˈvɔɪɪdʒ/", "meaning_zh": "航海；太空航行", "alt_meanings_zh": [], "cluster_id": "cluster_trip_journey_tour_voyage", "trap_type": "synonym_nuance", "trap_note_zh": "voyage 专指跨海远航或宇宙航行，不能用于普通公路旅行。", "nuance_zh": "海上或太空的长途航行", "difficulty_tier": 3, "tags": ["gaokao3500"]}, {"id": "job__n", "word": "job", "base_word": "job", "pos": "n.", "phonetic": "/dʒɒb/", "meaning_zh": "具体工作岗位（可数）", "alt_meanings_zh": [], "cluster_id": "cluster_job_career", "trap_type": "synonym_nuance", "trap_note_zh": "job 是可数名词，指具体的一份差事或岗位（a part-time job）。", "nuance_zh": "可数，具体的受雇职位", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "work__n", "word": "work", "base_word": "work", "pos": "n.", "phonetic": "/wɜːk/", "meaning_zh": "工作；劳动（不可数）", "alt_meanings_zh": [], "cluster_id": "cluster_job_career", "trap_type": "plural_shift", "trap_note_zh": "work 指「工作」时不可数；一旦加上 s 变为 works，则意为「作品/著作/工厂」！", "nuance_zh": "不可数，泛指日常工作与劳动", "difficulty_tier": 1, "tags": ["gaokao3500", "daily"]}, {"id": "works__n", "word": "works", "base_word": "work", "pos": "n.", "phonetic": "/wɜːks/", "meaning_zh": "作品；著作；工厂", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "plural_shift", "trap_note_zh": "单复数变义陷阱：work 是不可数「工作」，works 意为「艺术/文学作品」或「工厂」。", "nuance_zh": "复数变义：文学/艺术作品或工厂", "difficulty_tier": 3, "tags": ["gaokao3500", "plural_trap"]}, {"id": "career__n", "word": "career", "base_word": "career", "pos": "n.", "phonetic": "/kəˈrɪə(r)/", "meaning_zh": "职业生涯；事业", "alt_meanings_zh": [], "cluster_id": "cluster_job_career", "trap_type": "synonym_nuance", "trap_note_zh": "career 强调人一生中长期追求和晋升的事业轨迹。", "nuance_zh": "长期的职业发展道路", "difficulty_tier": 2, "tags": ["gaokao3500"]}, {"id": "profession__n", "word": "profession", "base_word": "profession", "pos": "n.", "phonetic": "/prəˈfeʃn/", "meaning_zh": "专门职业（需专业资质）", "alt_meanings_zh": [], "cluster_id": "cluster_job_career", "trap_type": "synonym_nuance", "trap_note_zh": "profession 特指医生、律师、教师等需要高等教育和执照的行业。", "nuance_zh": "需要专业训练与资格认证的行业", "difficulty_tier": 3, "tags": ["gaokao3500"]}, {"id": "scenery__n", "word": "scenery", "base_word": "scenery", "pos": "n.", "phonetic": "/ˈsiːnəri/", "meaning_zh": "自然风光总称（不可数）", "alt_meanings_zh": [], "cluster_id": "cluster_scene_scenery_sight_view", "trap_type": "synonym_nuance", "trap_note_zh": "scenery 是不可数名词，泛指一个地区的自然山水风光。", "nuance_zh": "不可数，某地整体自然景色", "difficulty_tier": 2, "tags": ["gaokao3500"]}, {"id": "view__n", "word": "view", "base_word": "view", "pos": "n.", "phonetic": "/vjuː/", "meaning_zh": "视野景色；观点", "alt_meanings_zh": [], "cluster_id": "cluster_scene_scenery_sight_view", "trap_type": "synonym_nuance", "trap_note_zh": "view 指从窗口、山顶等特定位置望出去看到的风景。", "nuance_zh": "从某一高处或窗口看到的视野景色", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "sight__n", "word": "sight", "base_word": "sight", "pos": "n.", "phonetic": "/saɪt/", "meaning_zh": "景象；视力；（复数）名胜", "alt_meanings_zh": [], "cluster_id": "cluster_scene_scenery_sight_view", "trap_type": "synonym_nuance", "trap_note_zh": "sight 指眼前景象，复数 sights 指城市里的旅游名胜古迹。", "nuance_zh": "映入眼帘的景象；复数指名胜", "difficulty_tier": 2, "tags": ["gaokao3500"]}, {"id": "scene__n", "word": "scene", "base_word": "scene", "pos": "n.", "phonetic": "/siːn/", "meaning_zh": "场景；事发现场；一幕", "alt_meanings_zh": [], "cluster_id": "cluster_scene_scenery_sight_view", "trap_type": "synonym_nuance", "trap_note_zh": "scene 常包含人的活动，也指犯罪/事故现场或戏剧电影的一幕。", "nuance_zh": "含人物活动的画面或事故现场", "difficulty_tier": 2, "tags": ["gaokao3500"]}, {"id": "accident__n", "word": "accident", "base_word": "accident", "pos": "n.", "phonetic": "/ˈæksɪdənt/", "meaning_zh": "意外事故（常伴伤亡损失）", "alt_meanings_zh": [], "cluster_id": "cluster_accident_incident_event", "trap_type": "synonym_nuance", "trap_note_zh": "accident 强调突发且带来损害的意外（如交通事故）。", "nuance_zh": "造成伤害或损失的突发事故", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "incident__n", "word": "incident", "base_word": "incident", "pos": "n.", "phonetic": "/ˈɪnsɪdənt/", "meaning_zh": "小插曲；冲突事变", "alt_meanings_zh": [], "cluster_id": "cluster_accident_incident_event", "trap_type": "synonym_nuance", "trap_note_zh": "incident 可指日常难忘的小事，也指严肃的暴力/外交冲突事件。", "nuance_zh": "日常插曲或治安/政治摩擦事件", "difficulty_tier": 3, "tags": ["gaokao3500"]}, {"id": "event__n", "word": "event", "base_word": "event", "pos": "n.", "phonetic": "/ɪˈvent/", "meaning_zh": "重大事件；公开活动；比赛项目", "alt_meanings_zh": [], "cluster_id": "cluster_accident_incident_event", "trap_type": "synonym_nuance", "trap_note_zh": "event 指重要历史事件、大型活动或运动会的单个竞赛项目。", "nuance_zh": "有影响力的重大事件或赛事项目", "difficulty_tier": 2, "tags": ["gaokao3500"]}, {"id": "adapt__v", "word": "adapt", "base_word": "adapt", "pos": "v.", "phonetic": "/əˈdæpt/", "meaning_zh": "适应；改编", "alt_meanings_zh": [], "cluster_id": "cluster_adapt_adopt_adjust", "trap_type": "synonym_nuance", "trap_note_zh": "注意中间字母是 a（adapt = 适应/改编），不要和 adopt（收养/采纳）拼混！", "nuance_zh": "适应新环境（adapt to）或改编剧本", "difficulty_tier": 3, "tags": ["gaokao3500", "high_freq"]}, {"id": "adopt__v", "word": "adopt", "base_word": "adopt", "pos": "v.", "phonetic": "/əˈdɒpt/", "meaning_zh": "采纳；收养", "alt_meanings_zh": [], "cluster_id": "cluster_adapt_adopt_adjust", "trap_type": "synonym_nuance", "trap_note_zh": "中间字母是 o（adopt = 采纳方案/收养孩子），与 adapt 一字之差。", "nuance_zh": "正式采用方法/政策，或收养子女", "difficulty_tier": 3, "tags": ["gaokao3500", "high_freq"]}, {"id": "adjust__v", "word": "adjust", "base_word": "adjust", "pos": "v.", "phonetic": "/əˈdʒʌst/", "meaning_zh": "调整；微调以适应", "alt_meanings_zh": [], "cluster_id": "cluster_adapt_adopt_adjust", "trap_type": "synonym_nuance", "trap_note_zh": "adjust 侧重对数值、座椅、音量或作息进行微调校准。", "nuance_zh": "调节参数或自我调整以适应", "difficulty_tier": 3, "tags": ["gaokao3500"]}, {"id": "alone__adj", "word": "alone", "base_word": "alone", "pos": "adj.", "phonetic": "/əˈləʊn/", "meaning_zh": "独自的；单独的（客观状态）", "alt_meanings_zh": [], "cluster_id": "cluster_alone_lonely", "trap_type": "synonym_nuance", "trap_note_zh": "alone 仅说明身边没有人，不带寂寞伤感色彩，且不能放在名词前作定语。", "nuance_zh": "客观上独自一人，无情感色彩", "difficulty_tier": 2, "tags": ["gaokao3500", "daily"]}, {"id": "lonely__adj", "word": "lonely", "base_word": "lonely", "pos": "adj.", "phonetic": "/ˈləʊnli/", "meaning_zh": "孤独的；寂寞的；荒凉的", "alt_meanings_zh": [], "cluster_id": "cluster_alone_lonely", "trap_type": "ly_adj", "trap_note_zh": "-ly 词缀陷阱：lonely 虽然以 -ly 结尾，但它是形容词（adj.），且强调内心寂寞。", "nuance_zh": "主观感到寂寞孤独，可作定语和表语", "difficulty_tier": 2, "tags": ["gaokao3500", "ly_trap"]}, {"id": "historic__adj", "word": "historic", "base_word": "historic", "pos": "adj.", "phonetic": "/hɪˈstɒrɪk/", "meaning_zh": "具有重大历史意义的", "alt_meanings_zh": [], "cluster_id": "cluster_historic_historical", "trap_type": "synonym_nuance", "trap_note_zh": "historic 强调「载入史册、意义重大」，如 historic speech。", "nuance_zh": "里程碑式、具重大历史意义的", "difficulty_tier": 4, "tags": ["gaokao3500", "extension"]}, {"id": "historical__adj", "word": "historical", "base_word": "historical", "pos": "adj.", "phonetic": "/hɪˈstɒrɪkl/", "meaning_zh": "历史上的；与历史有关的", "alt_meanings_zh": [], "cluster_id": "cluster_historic_historical", "trap_type": "synonym_nuance", "trap_note_zh": "historical 仅中性表示「属于历史的/历史题材的」，如 historical novel。", "nuance_zh": "与历史事实或历史研究相关的", "difficulty_tier": 4, "tags": ["gaokao3500", "extension"]}, {"id": "economic__adj", "word": "economic", "base_word": "economic", "pos": "adj.", "phonetic": "/ˌekəˈnɒmɪk/", "meaning_zh": "经济上的；经济学的", "alt_meanings_zh": [], "cluster_id": "cluster_economic_economical", "trap_type": "synonym_nuance", "trap_note_zh": "economic 指宏观经济、财经领域（economic policy），不表示「省钱」。", "nuance_zh": "涉及国家/市场经济与财经的", "difficulty_tier": 3, "tags": ["gaokao3500"]}, {"id": "economical__adj", "word": "economical", "base_word": "economical", "pos": "adj.", "phonetic": "/ˌekəˈnɒmɪkl/", "meaning_zh": "节俭的；省钱实惠的", "alt_meanings_zh": [], "cluster_id": "cluster_economic_economical", "trap_type": "synonym_nuance", "trap_note_zh": "economical 指省钱、省电、省油、精打细算，不要误用 economic。", "nuance_zh": "经济实惠、节约成本或能源的", "difficulty_tier": 4, "tags": ["gaokao3500", "extension"]}, {"id": "sensible__adj", "word": "sensible", "base_word": "sensible", "pos": "adj.", "phonetic": "/ˈsensəbl/", "meaning_zh": "明智的；合情合理的", "alt_meanings_zh": [], "cluster_id": "cluster_sensible_sensitive", "trap_type": "synonym_nuance", "trap_note_zh": "sensible 不是「敏感的」，而是「理智务实的」！", "nuance_zh": "理性、明智、切实可行的", "difficulty_tier": 3, "tags": ["gaokao3500", "high_freq"]}, {"id": "sensitive__adj", "word": "sensitive", "base_word": "sensitive", "pos": "adj.", "phonetic": "/ˈsensətɪv/", "meaning_zh": "敏感的；易受影响的", "alt_meanings_zh": [], "cluster_id": "cluster_sensible_sensitive", "trap_type": "synonym_nuance", "trap_note_zh": "sensitive 才是「敏感的」（sensitive to），常与 sensible 混淆。", "nuance_zh": "对光线、批评或情绪高度敏感的", "difficulty_tier": 3, "tags": ["gaokao3500", "high_freq"]}, {"id": "considerate__adj", "word": "considerate", "base_word": "considerate", "pos": "adj.", "phonetic": "/kənˈsɪdərət/", "meaning_zh": "体贴的；替他人着想的", "alt_meanings_zh": [], "cluster_id": "cluster_considerate_considerable", "trap_type": "synonym_nuance", "trap_note_zh": "considerate 修饰人，表示「体贴周到」，别和 considerable（相当大的）混用。", "nuance_zh": "善解人意、细心体谅他人的", "difficulty_tier": 4, "tags": ["gaokao3500", "extension"]}, {"id": "considerable__adj", "word": "considerable", "base_word": "considerable", "pos": "adj.", "phonetic": "/kənˈsɪdərəbl/", "meaning_zh": "相当大的；可观的", "alt_meanings_zh": [], "cluster_id": "cluster_considerate_considerable", "trap_type": "synonym_nuance", "trap_note_zh": "considerable 修饰数量、时间或金额，意为「相当多的、可观的」。", "nuance_zh": "数量或程度相当可观的", "difficulty_tier": 4, "tags": ["gaokao3500", "extension"]}, {"id": "water__n", "word": "water", "base_word": "water", "pos": "n.", "phonetic": "/ˈwɔːtə(r)/", "meaning_zh": "水", "alt_meanings_zh": [], "cluster_id": "cluster_pos_water", "trap_type": "pos_bound", "trap_note_zh": "题干标注【n.】时表示「水」，选「浇水」判错。", "nuance_zh": "名词：水", "difficulty_tier": 1, "tags": ["gaokao3500", "pos_trap"]}, {"id": "water__v", "word": "water", "base_word": "water", "pos": "v.", "phonetic": "/ˈwɔːtə(r)/", "meaning_zh": "浇水；给……饮水", "alt_meanings_zh": [], "cluster_id": "cluster_pos_water", "trap_type": "pos_bound", "trap_note_zh": "题干标注【v.】时表示「浇水」，选「水」判错。", "nuance_zh": "动词：浇灌植物", "difficulty_tier": 2, "tags": ["gaokao3500", "pos_trap"]}, {"id": "book__n", "word": "book", "base_word": "book", "pos": "n.", "phonetic": "/bʊk/", "meaning_zh": "书；书籍", "alt_meanings_zh": [], "cluster_id": "cluster_pos_book", "trap_type": "pos_bound", "trap_note_zh": "book 作名词是「书」，作动词是「预订」。", "nuance_zh": "名词：书籍", "difficulty_tier": 1, "tags": ["gaokao3500", "pos_trap"]}, {"id": "book__v", "word": "book", "base_word": "book", "pos": "v.", "phonetic": "/bʊk/", "meaning_zh": "预订（票/酒店/座位）", "alt_meanings_zh": [], "cluster_id": "cluster_pos_book", "trap_type": "pos_bound", "trap_note_zh": "book 作动词高频意为「预订」（book a flight / table），切勿选成「书」。", "nuance_zh": "动词：提前预约预订", "difficulty_tier": 2, "tags": ["gaokao3500", "pos_trap"]}, {"id": "address__n", "word": "address", "base_word": "address", "pos": "n.", "phonetic": "/əˈdres/", "meaning_zh": "地址；演说", "alt_meanings_zh": [], "cluster_id": "cluster_pos_address", "trap_type": "pos_bound", "trap_note_zh": "address 作名词最常指「地址」，作动词则指「处理问题/发表演讲」。", "nuance_zh": "名词：通讯地址或正式演讲", "difficulty_tier": 2, "tags": ["gaokao3500", "pos_trap"]}, {"id": "address__v", "word": "address", "base_word": "address", "pos": "v.", "phonetic": "/əˈdres/", "meaning_zh": "处理；解决；向……讲话", "alt_meanings_zh": [], "cluster_id": "cluster_pos_address", "trap_type": "pos_bound", "trap_note_zh": "address a problem（解决问题）是高考阅读与写作核心熟词生义！", "nuance_zh": "动词：着手解决议题或发表演说", "difficulty_tier": 3, "tags": ["gaokao3500", "pos_trap"]}, {"id": "chair__n", "word": "chair", "base_word": "chair", "pos": "n.", "phonetic": "/tʃeə(r)/", "meaning_zh": "椅子", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "chair 作名词是「椅子」，作动词则是「主持（会议）」。", "nuance_zh": "名词：椅子", "difficulty_tier": 1, "tags": ["gaokao3500", "pos_trap"]}, {"id": "chair__v", "word": "chair", "base_word": "chair", "pos": "v.", "phonetic": "/tʃeə(r)/", "meaning_zh": "主持（会议/委员会）", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "熟词生义：chair a meeting 意为「主持会议」，不要误选「椅子」。", "nuance_zh": "动词：担任会议主席并主持", "difficulty_tier": 3, "tags": ["gaokao3500", "pos_trap"]}, {"id": "spring__n", "word": "spring", "base_word": "spring", "pos": "n.", "phonetic": "/sprɪŋ/", "meaning_zh": "春天；泉水；弹簧", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "spring 作名词指「春天/泉水/弹簧」，作动词指「跳起/突然涌现」。", "nuance_zh": "名词：春季、泉水、弹簧", "difficulty_tier": 1, "tags": ["gaokao3500", "pos_trap"]}, {"id": "spring__v", "word": "spring", "base_word": "spring", "pos": "v.", "phonetic": "/sprɪŋ/", "meaning_zh": "跳起；突然涌现", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "spring 作动词指「猛然跃起、涌现」（spring up 迅速兴起）。", "nuance_zh": "动词：弹跳、突然出现", "difficulty_tier": 3, "tags": ["gaokao3500", "pos_trap"]}, {"id": "plant__n", "word": "plant", "base_word": "plant", "pos": "n.", "phonetic": "/plɑːnt/", "meaning_zh": "植物；工厂", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "plant 作名词除「植物」外，在新闻与阅读中常指「发电厂/工厂」（power plant）。", "nuance_zh": "名词：植物或大型工厂", "difficulty_tier": 2, "tags": ["gaokao3500", "pos_trap"]}, {"id": "plant__v", "word": "plant", "base_word": "plant", "pos": "v.", "phonetic": "/plɑːnt/", "meaning_zh": "种植；栽种", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "plant 作动词意为「种植、栽下」。", "nuance_zh": "动词：播种、栽种", "difficulty_tier": 1, "tags": ["gaokao3500", "pos_trap"]}, {"id": "store__n", "word": "store", "base_word": "store", "pos": "n.", "phonetic": "/stɔː(r)/", "meaning_zh": "商店；贮藏物", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "store 作名词是「商店」，作动词是「储存、保存」。", "nuance_zh": "名词：商店", "difficulty_tier": 1, "tags": ["gaokao3500", "pos_trap"]}, {"id": "store__v", "word": "store", "base_word": "store", "pos": "v.", "phonetic": "/stɔː(r)/", "meaning_zh": "储存；存放", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "store 作动词指「存储数据、存放物资」，不要错选「商店」。", "nuance_zh": "动词：储存、保存", "difficulty_tier": 2, "tags": ["gaokao3500", "pos_trap"]}, {"id": "train__n", "word": "train", "base_word": "train", "pos": "n.", "phonetic": "/treɪn/", "meaning_zh": "火车；列车", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "train 作名词是「火车」，作动词是「训练、培养」。", "nuance_zh": "名词：列车", "difficulty_tier": 1, "tags": ["gaokao3500", "pos_trap"]}, {"id": "train__v", "word": "train", "base_word": "train", "pos": "v.", "phonetic": "/treɪn/", "meaning_zh": "训练；培训", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "train 作动词意为「培训、锻炼」，不要误选「火车」。", "nuance_zh": "动词：系统训练", "difficulty_tier": 1, "tags": ["gaokao3500", "pos_trap"]}, {"id": "bear__n", "word": "bear", "base_word": "bear", "pos": "n.", "phonetic": "/beə(r)/", "meaning_zh": "熊", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "bear 作名词是动物「熊」，作动词则是「忍受/承担/结（果）」。", "nuance_zh": "名词：熊", "difficulty_tier": 1, "tags": ["gaokao3500", "pos_trap"]}, {"id": "bear__v", "word": "bear", "base_word": "bear", "pos": "v.", "phonetic": "/beə(r)/", "meaning_zh": "忍受；承担；怀有", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "bear 作动词高频考「忍受（can't bear）、承担责任（bear responsibility）」。", "nuance_zh": "动词：忍受或承担", "difficulty_tier": 2, "tags": ["gaokao3500", "pos_trap"]}, {"id": "fine__adj", "word": "fine", "base_word": "fine", "pos": "adj.", "phonetic": "/faɪn/", "meaning_zh": "好的；晴朗的；精细的", "alt_meanings_zh": [], "cluster_id": "cluster_pos_fine", "trap_type": "pos_bound", "trap_note_zh": "fine 作形容词是「好的/晴朗的」，作动词是「罚款」。", "nuance_zh": "形容词：良好、晴朗、细腻", "difficulty_tier": 1, "tags": ["gaokao3500", "pos_trap"]}, {"id": "fine__v", "word": "fine", "base_word": "fine", "pos": "v.", "phonetic": "/faɪn/", "meaning_zh": "对……处以罚款", "alt_meanings_zh": [], "cluster_id": "cluster_pos_fine", "trap_type": "pos_bound", "trap_note_zh": "fine 作动词是「罚款」（be fined for speeding），切忌选成「好的」。", "nuance_zh": "动词：处以罚金", "difficulty_tier": 3, "tags": ["gaokao3500", "pos_trap"]}, {"id": "fine__n", "word": "fine", "base_word": "fine", "pos": "n.", "phonetic": "/faɪn/", "meaning_zh": "罚款；罚金", "alt_meanings_zh": [], "cluster_id": "cluster_pos_fine", "trap_type": "pos_bound", "trap_note_zh": "fine 作名词指「罚金」（pay a fine）。", "nuance_zh": "名词：罚金", "difficulty_tier": 2, "tags": ["gaokao3500", "pos_trap"]}, {"id": "firm__n", "word": "firm", "base_word": "firm", "pos": "n.", "phonetic": "/fɜːm/", "meaning_zh": "公司；商行", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "firm 作名词指「公司/事务所」（a law firm），作形容词指「坚定的/稳固的」。", "nuance_zh": "名词：公司、事务所", "difficulty_tier": 2, "tags": ["gaokao3500", "pos_trap"]}, {"id": "firm__adj", "word": "firm", "base_word": "firm", "pos": "adj.", "phonetic": "/fɜːm/", "meaning_zh": "坚定的；稳固的；结实的", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "firm 作形容词表示「坚定不移的、结实的」，注意和名词「公司」区分。", "nuance_zh": "形容词：坚定、牢靠", "difficulty_tier": 2, "tags": ["gaokao3500", "pos_trap"]}, {"id": "present__n", "word": "present", "base_word": "present", "pos": "n.", "phonetic": "/ˈpreznt/", "meaning_zh": "礼物；目前", "alt_meanings_zh": [], "cluster_id": "cluster_pos_present", "trap_type": "pos_bound", "trap_note_zh": "present 作名词是「礼物/现在」，注意与动词「呈现/颁发」和形容词「出席的」区分。", "nuance_zh": "名词：礼物或当前", "difficulty_tier": 1, "tags": ["gaokao3500", "pos_trap"]}, {"id": "present__adj", "word": "present", "base_word": "present", "pos": "adj.", "phonetic": "/ˈpreznt/", "meaning_zh": "出席的；当前的", "alt_meanings_zh": [], "cluster_id": "cluster_pos_present", "trap_type": "pos_bound", "trap_note_zh": "present 作形容词在名词后常指「在场的/出席的」（everyone present），在名词前指「当前的」。", "nuance_zh": "形容词：出席的、现有的", "difficulty_tier": 2, "tags": ["gaokao3500", "pos_trap"]}, {"id": "present__v", "word": "present", "base_word": "present", "pos": "v.", "phonetic": "/prɪˈzent/", "meaning_zh": "呈现；颁发；赠送", "alt_meanings_zh": [], "cluster_id": "cluster_pos_present", "trap_type": "pos_bound", "trap_note_zh": "present 作动词重音在后，意为「展示、提出、颁发（奖杯）」。", "nuance_zh": "动词：展示、呈现、颁发", "difficulty_tier": 3, "tags": ["gaokao3500", "pos_trap"]}, {"id": "object__n", "word": "object", "base_word": "object", "pos": "n.", "phonetic": "/ˈɒbdʒɪkt/", "meaning_zh": "物体；目标；宾语", "alt_meanings_zh": [], "cluster_id": "cluster_pos_object", "trap_type": "pos_bound", "trap_note_zh": "object 作名词指「物体/目标」，作动词则意为「反对」。", "nuance_zh": "名词：具体物品或目标", "difficulty_tier": 2, "tags": ["gaokao3500", "pos_trap"]}, {"id": "object__v", "word": "object", "base_word": "object", "pos": "v.", "phonetic": "/əbˈdʒekt/", "meaning_zh": "反对；不赞成", "alt_meanings_zh": [], "cluster_id": "cluster_pos_object", "trap_type": "pos_bound", "trap_note_zh": "object 作动词高频搭配 object to (doing) sth（反对做某事）。", "nuance_zh": "动词：表示反对", "difficulty_tier": 3, "tags": ["gaokao3500", "pos_trap"]}, {"id": "sentence__n", "word": "sentence", "base_word": "sentence", "pos": "n.", "phonetic": "/ˈsentəns/", "meaning_zh": "句子；判决", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "sentence 作名词指「句子」，在法律语境下也可指「刑期/判决」。", "nuance_zh": "名词：句子或判刑", "difficulty_tier": 1, "tags": ["gaokao3500", "pos_trap"]}, {"id": "sentence__v", "word": "sentence", "base_word": "sentence", "pos": "v.", "phonetic": "/ˈsentəns/", "meaning_zh": "宣判；判刑", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "熟词生义：be sentenced to prison 意为「被判入狱」。", "nuance_zh": "动词：对罪犯宣判刑罚", "difficulty_tier": 3, "tags": ["gaokao3500", "pos_trap"]}, {"id": "record__n", "word": "record", "base_word": "record", "pos": "n.", "phonetic": "/ˈrekɔːd/", "meaning_zh": "记录；唱片；履历", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "record 作名词重音在前，意为「记录/唱片」。", "nuance_zh": "名词：档案记录、世界纪录", "difficulty_tier": 1, "tags": ["gaokao3500", "pos_trap"]}, {"id": "record__v", "word": "record", "base_word": "record", "pos": "v.", "phonetic": "/rɪˈkɔːd/", "meaning_zh": "录制；记载", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "record 作动词重音在后，意为「录音/录像/记录」。", "nuance_zh": "动词：录制音视频或记载", "difficulty_tier": 2, "tags": ["gaokao3500", "pos_trap"]}, {"id": "desert__n", "word": "desert", "base_word": "desert", "pos": "n.", "phonetic": "/ˈdezət/", "meaning_zh": "沙漠；荒漠", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "desert 作名词重音在前指「沙漠」，作动词重音在后指「抛弃/遗弃」（另注意 dessert 甜点）。", "nuance_zh": "名词：沙漠", "difficulty_tier": 2, "tags": ["gaokao3500", "pos_trap"]}, {"id": "desert__v", "word": "desert", "base_word": "desert", "pos": "v.", "phonetic": "/dɪˈzɜːt/", "meaning_zh": "抛弃；遗弃；擅离", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "pos_bound", "trap_note_zh": "熟词生义：desert 作动词意为「抛弃（朋友/岗位）」，与「沙漠」词义完全不同。", "nuance_zh": "动词：抛弃、舍弃", "difficulty_tier": 3, "tags": ["gaokao3500", "pos_trap"]}, {"id": "good__adj", "word": "good", "base_word": "good", "pos": "adj.", "phonetic": "/ɡʊd/", "meaning_zh": "好的；令人满意的", "alt_meanings_zh": [], "cluster_id": "cluster_plural_good_goods", "trap_type": "plural_shift", "trap_note_zh": "good 是形容词「好的」，加上 s 变成 goods 则是名词「货物/商品」。", "nuance_zh": "形容词：良好的", "difficulty_tier": 1, "tags": ["gaokao3500", "plural_trap"]}, {"id": "goods__n", "word": "goods", "base_word": "good", "pos": "n.", "phonetic": "/ɡʊdz/", "meaning_zh": "货物；商品", "alt_meanings_zh": [], "cluster_id": "cluster_plural_good_goods", "trap_type": "plural_shift", "trap_note_zh": "单复数变义：goods 永远用复数，意为「商品、货物」，而非「很多好东西」。", "nuance_zh": "复数名词：贸易商品、货物", "difficulty_tier": 2, "tags": ["gaokao3500", "plural_trap"]}, {"id": "custom__n", "word": "custom", "base_word": "custom", "pos": "n.", "phonetic": "/ˈkʌstəm/", "meaning_zh": "风俗；习俗", "alt_meanings_zh": [], "cluster_id": "cluster_plural_custom_customs", "trap_type": "plural_shift", "trap_note_zh": "custom 单数指「传统习俗」，加 s 变成 customs 后特指「海关/关税」。", "nuance_zh": "单数：文化风俗与传统", "difficulty_tier": 2, "tags": ["gaokao3500", "plural_trap"]}, {"id": "customs__n", "word": "customs", "base_word": "custom", "pos": "n.", "phonetic": "/ˈkʌstəmz/", "meaning_zh": "海关；关税", "alt_meanings_zh": [], "cluster_id": "cluster_plural_custom_customs", "trap_type": "plural_shift", "trap_note_zh": "单复数变义：机场与外贸语境中 customs 意为「海关/关税」。", "nuance_zh": "复数变义：出入境海关、关税", "difficulty_tier": 3, "tags": ["gaokao3500", "plural_trap"]}, {"id": "paper__n", "word": "paper", "base_word": "paper", "pos": "n.", "phonetic": "/ˈpeɪpə(r)/", "meaning_zh": "纸；纸张（不可数）", "alt_meanings_zh": [], "cluster_id": "cluster_plural_paper_papers", "trap_type": "plural_shift", "trap_note_zh": "paper 作「纸」讲不可数；复数 papers 意为「论文、官方文件、证件」。", "nuance_zh": "不可数名词：纸张", "difficulty_tier": 1, "tags": ["gaokao3500", "plural_trap"]}, {"id": "papers__n", "word": "papers", "base_word": "paper", "pos": "n.", "phonetic": "/ˈpeɪpəz/", "meaning_zh": "论文；文件；证件；报纸", "alt_meanings_zh": [], "cluster_id": "cluster_plural_paper_papers", "trap_type": "plural_shift", "trap_note_zh": "单复数变义：papers 并非「很多张纸」，而是指「论文、文件、身份证明」。", "nuance_zh": "复数变义：文件、学术论文、证件", "difficulty_tier": 3, "tags": ["gaokao3500", "plural_trap"]}, {"id": "manner__n", "word": "manner", "base_word": "manner", "pos": "n.", "phonetic": "/ˈmænə(r)/", "meaning_zh": "方式；方法；态度", "alt_meanings_zh": [], "cluster_id": "cluster_plural_manner_manners", "trap_type": "plural_shift", "trap_note_zh": "manner 单数指「做事的方式/态度」，复数 manners 指「礼貌/礼仪」。", "nuance_zh": "单数：方式、举止", "difficulty_tier": 2, "tags": ["gaokao3500", "plural_trap"]}, {"id": "manners__n", "word": "manners", "base_word": "manner", "pos": "n.", "phonetic": "/ˈmænəz/", "meaning_zh": "礼貌；礼仪；规矩", "alt_meanings_zh": [], "cluster_id": "cluster_plural_manner_manners", "trap_type": "plural_shift", "trap_note_zh": "单复数变义：good manners / table manners 意为「有礼貌/餐桌礼仪」。", "nuance_zh": "复数变义：礼貌与社交礼仪", "difficulty_tier": 2, "tags": ["gaokao3500", "plural_trap"]}, {"id": "arm__n", "word": "arm", "base_word": "arm", "pos": "n.", "phonetic": "/ɑːm/", "meaning_zh": "手臂；扶手", "alt_meanings_zh": [], "cluster_id": "cluster_plural_arm_arms", "trap_type": "plural_shift", "trap_note_zh": "arm 单数是「手臂」，复数 arms 在新闻与历史语境中常指「武器/军备」。", "nuance_zh": "单数：人体手臂", "difficulty_tier": 1, "tags": ["gaokao3500", "plural_trap"]}, {"id": "arms__n", "word": "arms", "base_word": "arm", "pos": "n.", "phonetic": "/ɑːmz/", "meaning_zh": "武器；军备", "alt_meanings_zh": [], "cluster_id": "cluster_plural_arm_arms", "trap_type": "plural_shift", "trap_note_zh": "单复数变义：arms race（军备竞赛）、lay down arms（放下武器）。", "nuance_zh": "复数变义：武器、兵力", "difficulty_tier": 3, "tags": ["gaokao3500", "plural_trap"]}, {"id": "damage__n", "word": "damage", "base_word": "damage", "pos": "n.", "phonetic": "/ˈdæmɪdʒ/", "meaning_zh": "损害；破坏（不可数）", "alt_meanings_zh": [], "cluster_id": "cluster_plural_damage_damages", "trap_type": "plural_shift", "trap_note_zh": "damage 单数不可数指「损害」，复数 damages 指法律上的「赔偿金」。", "nuance_zh": "不可数名词：损坏与损失", "difficulty_tier": 2, "tags": ["gaokao3500", "plural_trap"]}, {"id": "damages__n", "word": "damages", "base_word": "damage", "pos": "n.", "phonetic": "/ˈdæmɪdʒɪz/", "meaning_zh": "（法律）损害赔偿金", "alt_meanings_zh": [], "cluster_id": "cluster_plural_damage_damages", "trap_type": "plural_shift", "trap_note_zh": "单复数变义：damages 在法律纠纷中特指「赔偿金」（award damages）。", "nuance_zh": "复数变义：法院判处的赔偿金", "difficulty_tier": 4, "tags": ["extension", "plural_trap"]}, {"id": "glass__n", "word": "glass", "base_word": "glass", "pos": "n.", "phonetic": "/ɡlɑːs/", "meaning_zh": "玻璃；玻璃杯", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "plural_shift", "trap_note_zh": "glass 指「玻璃/玻璃杯」，复数 glasses 高频指「眼镜」。", "nuance_zh": "玻璃材质或玻璃水杯", "difficulty_tier": 1, "tags": ["gaokao3500", "plural_trap"]}, {"id": "glasses__n", "word": "glasses", "base_word": "glass", "pos": "n.", "phonetic": "/ˈɡlɑːsɪz/", "meaning_zh": "眼镜", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "plural_shift", "trap_note_zh": "单复数变义：a pair of glasses 意为「一副眼镜」。", "nuance_zh": "复数变义：眼镜", "difficulty_tier": 1, "tags": ["gaokao3500", "plural_trap"]}, {"id": "wood__n", "word": "wood", "base_word": "wood", "pos": "n.", "phonetic": "/wʊd/", "meaning_zh": "木头；木材", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "plural_shift", "trap_note_zh": "wood 不可数指「木头/木材」，复数 woods 指「树林、林地」。", "nuance_zh": "不可数名词：木材", "difficulty_tier": 1, "tags": ["gaokao3500", "plural_trap"]}, {"id": "woods__n", "word": "woods", "base_word": "wood", "pos": "n.", "phonetic": "/wʊdz/", "meaning_zh": "树林；小森林", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "plural_shift", "trap_note_zh": "单复数变义：walk in the woods 意为「在树林里散步」。", "nuance_zh": "复数变义：树林", "difficulty_tier": 2, "tags": ["gaokao3500", "plural_trap"]}, {"id": "minute__n", "word": "minute", "base_word": "minute", "pos": "n.", "phonetic": "/ˈmɪnɪt/", "meaning_zh": "分钟；片刻", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "plural_shift", "trap_note_zh": "minute 单数是「分钟」，复数 minutes 在职场与会议中可指「会议纪要」。", "nuance_zh": "时间单位：分钟", "difficulty_tier": 1, "tags": ["gaokao3500", "plural_trap"]}, {"id": "minutes__n", "word": "minutes", "base_word": "minute", "pos": "n.", "phonetic": "/ˈmɪnɪts/", "meaning_zh": "会议纪要；会议记录", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "plural_shift", "trap_note_zh": "单复数变义：take the minutes 意为「做会议记录/写纪要」。", "nuance_zh": "复数变义：正式会议纪要", "difficulty_tier": 4, "tags": ["extension", "plural_trap"]}, {"id": "content__adj", "word": "content", "base_word": "content", "pos": "adj.", "phonetic": "/kənˈtent/", "meaning_zh": "满意的；知足的", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "plural_shift", "trap_note_zh": "content 作形容词指「满意的」（be content with），复数名词 contents 指「目录/所含物品」。", "nuance_zh": "形容词：感到知足满意的", "difficulty_tier": 3, "tags": ["gaokao3500", "plural_trap"]}, {"id": "contents__n", "word": "contents", "base_word": "content", "pos": "n.", "phonetic": "/ˈkɒntents/", "meaning_zh": "目录；所含之物", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "plural_shift", "trap_note_zh": "单复数变义：table of contents（书籍目录）、bag contents（包内物品）。", "nuance_zh": "复数变义：书籍目录或容器内装物", "difficulty_tier": 3, "tags": ["gaokao3500", "plural_trap"]}, {"id": "spirit__n", "word": "spirit", "base_word": "spirit", "pos": "n.", "phonetic": "/ˈspɪrɪt/", "meaning_zh": "精神；灵魂；勇气", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "plural_shift", "trap_note_zh": "spirit 单数指「精神/意志」，复数 spirits 常指「情绪、心境」（in high spirits）或「烈酒」。", "nuance_zh": "单数：精神、气概", "difficulty_tier": 2, "tags": ["gaokao3500", "plural_trap"]}, {"id": "spirits__n", "word": "spirits", "base_word": "spirit", "pos": "n.", "phonetic": "/ˈspɪrɪts/", "meaning_zh": "情绪；心境；烈酒", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "plural_shift", "trap_note_zh": "单复数变义：in high/low spirits 意为「情绪高涨/低落」。", "nuance_zh": "复数变义：情绪状态或蒸馏烈酒", "difficulty_tier": 3, "tags": ["gaokao3500", "plural_trap"]}, {"id": "friendly__adj", "word": "friendly", "base_word": "friendly", "pos": "adj.", "phonetic": "/ˈfrendli/", "meaning_zh": "友好的；亲切的", "alt_meanings_zh": [], "cluster_id": "cluster_ly_adjectives", "trap_type": "ly_adj", "trap_note_zh": "-ly 陷阱：friendly 是「名词 friend + ly」构成的形容词，绝不是副词！", "nuance_zh": "形容词，修饰人或态度友好", "difficulty_tier": 2, "tags": ["gaokao3500", "ly_trap"]}, {"id": "deadly__adj", "word": "deadly", "base_word": "deadly", "pos": "adj.", "phonetic": "/ˈdedli/", "meaning_zh": "致命的；极度危险的", "alt_meanings_zh": [], "cluster_id": "cluster_ly_adjectives", "trap_type": "ly_adj", "trap_note_zh": "-ly 陷阱：deadly 是形容词「致命的」（a deadly virus），不是副词。", "nuance_zh": "形容词，可致死的", "difficulty_tier": 3, "tags": ["gaokao3500", "ly_trap"]}, {"id": "lovely__adj", "word": "lovely", "base_word": "lovely", "pos": "adj.", "phonetic": "/ˈlʌvli/", "meaning_zh": "可爱的；令人愉快的", "alt_meanings_zh": [], "cluster_id": "cluster_ly_adjectives", "trap_type": "ly_adj", "trap_note_zh": "-ly 陷阱：lovely 是「名词 love + ly」构成的形容词，不是副词。", "nuance_zh": "形容词，迷人可爱或天气宜人", "difficulty_tier": 1, "tags": ["gaokao3500", "ly_trap"]}, {"id": "lively__adj", "word": "lively", "base_word": "lively", "pos": "adj.", "phonetic": "/ˈlaɪvli/", "meaning_zh": "活泼的；生动的；热闹的", "alt_meanings_zh": [], "cluster_id": "cluster_ly_adjectives", "trap_type": "ly_adj", "trap_note_zh": "-ly 陷阱：lively 是形容词「充满活力的」，常与 alive / living 一起考察。", "nuance_zh": "形容词，生气勃勃的", "difficulty_tier": 2, "tags": ["gaokao3500", "ly_trap"]}, {"id": "likely__adj", "word": "likely", "base_word": "likely", "pos": "adj.", "phonetic": "/ˈlaɪkli/", "meaning_zh": "很可能的；有希望的", "alt_meanings_zh": [], "cluster_id": "cluster_ly_adjectives", "trap_type": "ly_adj", "trap_note_zh": "-ly 陷阱：likely 常用作形容词（be likely to do sth 很可能做某事）。", "nuance_zh": "形容词，表可能性高", "difficulty_tier": 2, "tags": ["gaokao3500", "ly_trap"]}, {"id": "silly__adj", "word": "silly", "base_word": "silly", "pos": "adj.", "phonetic": "/ˈsɪli/", "meaning_zh": "愚蠢的；糊涂的", "alt_meanings_zh": [], "cluster_id": "cluster_ly_adjectives", "trap_type": "ly_adj", "trap_note_zh": "-ly 陷阱：silly 是形容词「傻的/荒唐的」，并非副词。", "nuance_zh": "形容词，傻气或不明智的", "difficulty_tier": 1, "tags": ["gaokao3500", "ly_trap"]}, {"id": "elderly__adj", "word": "elderly", "base_word": "elderly", "pos": "adj.", "phonetic": "/ˈeldəli/", "meaning_zh": "上了年纪的；年长的", "alt_meanings_zh": [], "cluster_id": "cluster_ly_adjectives", "trap_type": "ly_adj", "trap_note_zh": "-ly 陷阱：elderly 是礼貌表达「年长的」形容词（the elderly 老年人）。", "nuance_zh": "形容词，委婉指年老的", "difficulty_tier": 2, "tags": ["gaokao3500", "ly_trap"]}, {"id": "costly__adj", "word": "costly", "base_word": "costly", "pos": "adj.", "phonetic": "/ˈkɒstli/", "meaning_zh": "昂贵的；代价高昂的", "alt_meanings_zh": [], "cluster_id": "cluster_ly_adjectives", "trap_type": "ly_adj", "trap_note_zh": "-ly 陷阱：costly 是「名词 cost + ly」构成的形容词（a costly mistake 代价惨重的错误）。", "nuance_zh": "形容词，昂贵或代价惨重的", "difficulty_tier": 3, "tags": ["gaokao3500", "ly_trap"]}, {"id": "timely__adj", "word": "timely", "base_word": "timely", "pos": "adj.", "phonetic": "/ˈtaɪmli/", "meaning_zh": "及时的；适时的", "alt_meanings_zh": [], "cluster_id": "cluster_ly_adjectives", "trap_type": "ly_adj", "trap_note_zh": "-ly 陷阱：timely 是形容词（timely help 及时的帮助），不是副词「及时地」。", "nuance_zh": "形容词，在恰当时刻发生的", "difficulty_tier": 3, "tags": ["gaokao3500", "ly_trap"]}, {"id": "hard__adv", "word": "hard", "base_word": "hard", "pos": "adv.", "phonetic": "/hɑːd/", "meaning_zh": "努力地；猛烈地", "alt_meanings_zh": [], "cluster_id": "cluster_ly_hard_hardly", "trap_type": "ly_adv_shift", "trap_note_zh": "hard 作副词意为「努力地」，切勿误加 -ly 变成 hardly（几乎不）！", "nuance_zh": "副词，表努力或程度猛烈", "difficulty_tier": 2, "tags": ["gaokao3500", "ly_trap"]}, {"id": "hardly__adv", "word": "hardly", "base_word": "hard", "pos": "adv.", "phonetic": "/ˈhɑːdli/", "meaning_zh": "几乎不；简直不", "alt_meanings_zh": [], "cluster_id": "cluster_ly_hard_hardly", "trap_type": "ly_adv_shift", "trap_note_zh": "近形副词陷阱：hardly 是否定副词「几乎不」，与「努力地」完全相反！", "nuance_zh": "否定副词，相当于 almost not", "difficulty_tier": 2, "tags": ["gaokao3500", "ly_trap"]}, {"id": "late__adv", "word": "late", "base_word": "late", "pos": "adv.", "phonetic": "/leɪt/", "meaning_zh": "迟；晚；到深夜", "alt_meanings_zh": [], "cluster_id": "cluster_ly_late_lately", "trap_type": "ly_adv_shift", "trap_note_zh": "late 作副词意为「迟/晚」，而 lately 意为「最近」。", "nuance_zh": "副词，时间晚于预期", "difficulty_tier": 2, "tags": ["gaokao3500", "ly_trap"]}, {"id": "lately__adv", "word": "lately", "base_word": "late", "pos": "adv.", "phonetic": "/ˈleɪtli/", "meaning_zh": "最近；近来", "alt_meanings_zh": [], "cluster_id": "cluster_ly_late_lately", "trap_type": "ly_adv_shift", "trap_note_zh": "近形副词陷阱：lately = recently（最近），绝对不是「迟到地」！", "nuance_zh": "副词，指近来一段时间", "difficulty_tier": 2, "tags": ["gaokao3500", "ly_trap"]}, {"id": "near__adv", "word": "near", "base_word": "near", "pos": "adv.", "phonetic": "/nɪə(r)/", "meaning_zh": "在附近；接近地", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "ly_adv_shift", "trap_note_zh": "near 作副词指空间或时间「临近」，加 -ly 变成 nearly 意为「几乎」。", "nuance_zh": "副词，距离靠近", "difficulty_tier": 2, "tags": ["gaokao3500", "ly_trap"]}, {"id": "nearly__adv", "word": "nearly", "base_word": "near", "pos": "adv.", "phonetic": "/ˈnɪəli/", "meaning_zh": "几乎；差不多", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "ly_adv_shift", "trap_note_zh": "近形副词陷阱：nearly = almost（几乎），不要误当成「靠近地」。", "nuance_zh": "副词，表示接近某一数量或状态", "difficulty_tier": 2, "tags": ["gaokao3500", "ly_trap"]}, {"id": "close__adv", "word": "close", "base_word": "close", "pos": "adv.", "phonetic": "/kləʊs/", "meaning_zh": "靠近地；接近地（空间）", "alt_meanings_zh": [], "cluster_id": "cluster_ly_close_closely", "trap_type": "ly_adv_shift", "trap_note_zh": "close 作副词指空间距离「靠近地」（sit close），closely 指抽象「密切地」。", "nuance_zh": "副词，物理距离很近", "difficulty_tier": 2, "tags": ["gaokao3500", "ly_trap"]}, {"id": "closely__adv", "word": "closely", "base_word": "close", "pos": "adv.", "phonetic": "/ˈkləʊsli/", "meaning_zh": "密切地；仔细地（抽象）", "alt_meanings_zh": [], "cluster_id": "cluster_ly_close_closely", "trap_type": "ly_adv_shift", "trap_note_zh": "近形副词陷阱：closely 强调逻辑或关系紧密（work closely / observe closely）。", "nuance_zh": "副词，抽象程度上的紧密或仔细", "difficulty_tier": 3, "tags": ["gaokao3500", "ly_trap"]}, {"id": "high__adv", "word": "high", "base_word": "high", "pos": "adv.", "phonetic": "/haɪ/", "meaning_zh": "高高地（具体高度）", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "ly_adv_shift", "trap_note_zh": "high 作副词指实际物理高度（fly high），highly 指抽象程度「高度地/非常」。", "nuance_zh": "副词，物理空间的高处", "difficulty_tier": 2, "tags": ["gaokao3500", "ly_trap"]}, {"id": "highly__adv", "word": "highly", "base_word": "high", "pos": "adv.", "phonetic": "/ˈhaɪli/", "meaning_zh": "高度地；非常（抽象评价）", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "ly_adv_shift", "trap_note_zh": "近形副词陷阱：speak highly of（高度评价）、highly skilled（技术高超的）。", "nuance_zh": "副词，抽象程度极高", "difficulty_tier": 3, "tags": ["gaokao3500", "ly_trap"]}, {"id": "wide__adv", "word": "wide", "base_word": "wide", "pos": "adv.", "phonetic": "/waɪd/", "meaning_zh": "充分地；大开地（具体张开）", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "ly_adv_shift", "trap_note_zh": "wide 作副词指具体张大（open wide / wide awake），widely 指范围「广泛地」。", "nuance_zh": "副词，张开到最大程度", "difficulty_tier": 3, "tags": ["gaokao3500", "ly_trap"]}, {"id": "widely__adv", "word": "widely", "base_word": "wide", "pos": "adv.", "phonetic": "/ˈwaɪdli/", "meaning_zh": "广泛地；普遍地（抽象范围）", "alt_meanings_zh": [], "cluster_id": null, "trap_type": "ly_adv_shift", "trap_note_zh": "近形副词陷阱：be widely used（被广泛使用），强调分布范围广。", "nuance_zh": "副词，流传或应用范围广", "difficulty_tier": 2, "tags": ["gaokao3500", "ly_trap"]}], "examples": [{"id": "ex_affect_1", "lexeme_id": "affect__v", "cluster_id": "cluster_affect_effect", "sentence_en": "The sudden cold wave will {{target}} the autumn harvest.", "target_surface": "affect", "sentence_zh": "突如其来的寒潮将会【影响】秋收。", "prompt_zh_highlight": "影响（动词）", "acceptable_lexeme_ids": ["influence__v"], "suboptimal_explanations": {"influence__v": "influence 偏向潜移默化或间接引导，寒潮对农作物的直接物理冲击用 affect 更地道。"}, "explanation_zh": "情态动词 will 后必须接动词原形，且寒潮对收成产生直接外部冲击，用及物动词 affect 最贴切。", "difficulty_tier": 3}, {"id": "ex_effect_1", "lexeme_id": "effect__n", "cluster_id": "cluster_affect_effect", "sentence_en": "The new policy had an immediate {{target}} on local housing prices.", "target_surface": "effect", "sentence_zh": "这项新政策对当地房价产生了立竿见影的【影响/效果】。", "prompt_zh_highlight": "影响/效果（名词）", "acceptable_lexeme_ids": ["influence__n"], "suboptimal_explanations": {"influence__n": "influence 可作名词，但搭配 immediate（立竿见影的效应）时 effect 更符合习惯。"}, "explanation_zh": "不定冠词 an 与形容词 immediate 后需填名词，搭配 have an effect on 固定表达。", "difficulty_tier": 3}, {"id": "ex_influence_1", "lexeme_id": "influence__v", "cluster_id": "cluster_affect_effect", "sentence_en": "Her grandfather deeply {{target}} her choice of becoming a doctor.", "target_surface": "influenced", "sentence_zh": "她的祖父深刻地【潜移默化影响】了她立志从医的选择。", "prompt_zh_highlight": "潜移默化影响", "acceptable_lexeme_ids": ["affect__v"], "suboptimal_explanations": {"affect__v": "affect 侧重直接改变或外部冲击，描述人物价值观的长期熏陶用 influence 更地道。"}, "explanation_zh": "涉及长辈对职业理想、价值观的长期熏陶与引导，用 influence 最贴合语境。", "difficulty_tier": 4}, {"id": "ex_effect_v_1", "lexeme_id": "effect__v", "cluster_id": "cluster_affect_effect", "sentence_en": "The committee worked hard to {{target}} a smooth transition of power.", "target_surface": "effect", "sentence_zh": "委员会努力【促成/实现】权力的平稳过渡。", "prompt_zh_highlight": "促成/实现", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "此处 effect 作及物动词，意为「促使、实现（变革或过渡）」，是高级书面熟词生义。", "difficulty_tier": 4}, {"id": "ex_test_1", "lexeme_id": "test__n", "cluster_id": "cluster_test_exam", "sentence_en": "Xiaoming finished the weekly vocabulary {{target}} in ten minutes.", "target_surface": "test", "sentence_zh": "小明在十分钟内完成了每周词汇【小测试/训练】。", "prompt_zh_highlight": "小测试/训练", "acceptable_lexeme_ids": ["quiz__n", "exam__n"], "suboptimal_explanations": {"quiz__n": "quiz 更偏非正式随堂问答，此处表示常规词汇测验用 test 更贴合。", "exam__n": "exam 指正式的大型考试，日常每周小测试用 test 更恰当。"}, "explanation_zh": "常规单元检测或日常训练测试，最自然的用词是 test。", "difficulty_tier": 3}, {"id": "ex_exam_1", "lexeme_id": "exam__n", "cluster_id": "cluster_test_exam", "sentence_en": "Xiaoming took an important national entrance {{target}} this June.", "target_surface": "exam", "sentence_zh": "小明今年六月参加了一次重要的全国升学【大型考试】。", "prompt_zh_highlight": "大型考试", "acceptable_lexeme_ids": ["test__n"], "suboptimal_explanations": {"test__n": "test 偏向常规测验或技能测试，正式的大型升学考试用 exam 更准确。"}, "explanation_zh": "全国性升学考试属于正式、重大考试，最佳答案是 exam。", "difficulty_tier": 3}, {"id": "ex_quiz_1", "lexeme_id": "quiz__n", "cluster_id": "cluster_test_exam", "sentence_en": "The teacher gave us a five-minute pop {{target}} at the start of class.", "target_surface": "quiz", "sentence_zh": "老师在刚上课时给我们做了一次五分钟的突击【随堂小测】。", "prompt_zh_highlight": "随堂小测", "acceptable_lexeme_ids": ["test__n"], "suboptimal_explanations": {"test__n": "test 范围较宽，五分钟的随堂突击问答用 pop quiz 最地道。"}, "explanation_zh": "短小、非正式的突击课堂小测验习惯用 pop quiz。", "difficulty_tier": 4}, {"id": "ex_watch_1", "lexeme_id": "watch__v", "cluster_id": "cluster_look_see_watch", "sentence_en": "Millions of fans stayed up late to {{target}} the World Cup final.", "target_surface": "watch", "sentence_zh": "数百万球迷熬夜【观看】世界杯决赛。", "prompt_zh_highlight": "观看（动态比赛）", "acceptable_lexeme_ids": ["see__v"], "suboptimal_explanations": {"see__v": "see 侧重「看见结果」或去影院看电影，熬夜看球赛直播用地道搭配 watch。"}, "explanation_zh": "专注观看球赛、演出或电视节目等动态过程，最佳用词是 watch。", "difficulty_tier": 2}, {"id": "ex_stare_1", "lexeme_id": "stare__v", "cluster_id": "cluster_look_see_watch", "sentence_en": "It is impolite to {{target}} at strangers on the subway.", "target_surface": "stare", "sentence_zh": "在地铁上一直【盯着看】陌生人是不礼貌的。", "prompt_zh_highlight": "盯着看", "acceptable_lexeme_ids": ["look__v"], "suboptimal_explanations": {"look__v": "look at 只是普通的「看」，缺少「长时间直盯导致不礼貌」的语境含义。"}, "explanation_zh": "强调长时间睁大眼睛直勾勾盯着某人，用 stare (at) 最准确。", "difficulty_tier": 3}, {"id": "ex_glance_1", "lexeme_id": "glance__v", "cluster_id": "cluster_look_see_watch", "sentence_en": "She had time only to {{target}} at the headlines before rushing out.", "target_surface": "glance", "sentence_zh": "她出门前只来得及匆匆【瞥一眼】报纸头条。", "prompt_zh_highlight": "瞥一眼", "acceptable_lexeme_ids": ["look__v"], "suboptimal_explanations": {"look__v": "look at 没有体现出「匆匆一瞥」的短暂感，glance 更精准。"}, "explanation_zh": "时间紧迫、极短时间扫视一眼，用 glance (at) 最贴切。", "difficulty_tier": 4}, {"id": "ex_see_1", "lexeme_id": "see__v", "cluster_id": "cluster_look_see_watch", "sentence_en": "From the top of the tower, you can {{target}} the entire coastline.", "target_surface": "see", "sentence_zh": "从塔顶你可以【看见】整条海岸线。", "prompt_zh_highlight": "看见（视觉结果）", "acceptable_lexeme_ids": ["watch__v"], "suboptimal_explanations": {"watch__v": "海岸线是静止景物，不是动态节目，用 see 而非 watch。"}, "explanation_zh": "强调视线所及能够「看到」的结果，用及物动词 see。", "difficulty_tier": 2}, {"id": "ex_speak_1", "lexeme_id": "speak__v", "cluster_id": "cluster_say_speak_talk_tell", "sentence_en": "She can {{target}} three foreign languages fluently.", "target_surface": "speak", "sentence_zh": "她能流利地【说】三门外语。", "prompt_zh_highlight": "说（语言）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "表示「说某种语言」固定使用 speak，不能用 say 或 tell。", "difficulty_tier": 2}, {"id": "ex_tell_1", "lexeme_id": "tell__v", "cluster_id": "cluster_say_speak_talk_tell", "sentence_en": "Please {{target}} me the truth instead of making excuses.", "target_surface": "tell", "sentence_zh": "请【告诉】我真相，不要找借口。", "prompt_zh_highlight": "告诉", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "后接双宾语 me + the truth，且 tell the truth 为固定搭配。", "difficulty_tier": 2}, {"id": "ex_talk_1", "lexeme_id": "talk__v", "cluster_id": "cluster_say_speak_talk_tell", "sentence_en": "We need to {{target}} with the designer about the new layout.", "target_surface": "talk", "sentence_zh": "我们需要和设计师【交谈/商量】一下新布局。", "prompt_zh_highlight": "交谈/商量", "acceptable_lexeme_ids": ["speak__v"], "suboptimal_explanations": {"speak__v": "speak with 偏单向正式表态，双方来回商量用 talk with 更自然。"}, "explanation_zh": "双向沟通讨论（talk with sb about sth），用 talk 最自然。", "difficulty_tier": 2}, {"id": "ex_cost_1", "lexeme_id": "cost__v", "cluster_id": "cluster_cost_spend_take_pay", "sentence_en": "Repairing the vintage camera will {{target}} at least five hundred yuan.", "target_surface": "cost", "sentence_zh": "修理这台老式相机至少要【花费】五百元。", "prompt_zh_highlight": "花费（物/事作主语）", "acceptable_lexeme_ids": ["take__v"], "suboptimal_explanations": {"take__v": "take 通常用于耗费时间，表示花费金钱时主语为物应用 cost。"}, "explanation_zh": "主语是事情（Repairing the vintage camera），表示花钱必须用 cost。", "difficulty_tier": 3}, {"id": "ex_spend_1", "lexeme_id": "spend__v", "cluster_id": "cluster_cost_spend_take_pay", "sentence_en": "He prefers to {{target}} his weekends reading in the quiet library.", "target_surface": "spend", "sentence_zh": "他更喜欢把周末【花在】安静的图书馆里看书。", "prompt_zh_highlight": "花在（人作主语）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "主语是人（He），搭配 doing sth 结构，只能用 spend。", "difficulty_tier": 2}, {"id": "ex_take_1", "lexeme_id": "take__v", "cluster_id": "cluster_cost_spend_take_pay", "sentence_en": "It will {{target}} us about forty minutes to reach the airport by metro.", "target_surface": "take", "sentence_zh": "坐地铁到机场大概会【耗费】我们四十分钟。", "prompt_zh_highlight": "耗费（时间）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "It takes sb time to do sth 是表示耗时的标准句型。", "difficulty_tier": 2}, {"id": "ex_pay_1", "lexeme_id": "pay__v", "cluster_id": "cluster_cost_spend_take_pay", "sentence_en": "You can {{target}} for the tickets online before Friday.", "target_surface": "pay", "sentence_zh": "你可以在周五前在网上为门票【付款】。", "prompt_zh_highlight": "付款", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "人作主语且后接介词 for，表示支付费用必须用 pay。", "difficulty_tier": 2}, {"id": "ex_fetch_1", "lexeme_id": "fetch__v", "cluster_id": "cluster_bring_take_fetch", "sentence_en": "Could you go upstairs and {{target}} my glasses from the desk?", "target_surface": "fetch", "sentence_zh": "你能上楼去桌上帮我把眼镜【取来】吗？", "prompt_zh_highlight": "取来（往返）", "acceptable_lexeme_ids": ["bring__v"], "suboptimal_explanations": {"bring__v": "bring 只强调单程带过来，包含「走过去再拿回来」用 fetch 更贴切。"}, "explanation_zh": "go upstairs and ... 明确体现「去拿再带回来」的往返动作，用 fetch 最精准。", "difficulty_tier": 3}, {"id": "ex_bring_1", "lexeme_id": "bring__v", "cluster_id": "cluster_bring_take_fetch", "sentence_en": "Don't forget to {{target}} your notebook when you come tomorrow.", "target_surface": "bring", "sentence_zh": "明天来的时候别忘了把笔记本【带来】。", "prompt_zh_highlight": "带来", "acceptable_lexeme_ids": ["carry__v"], "suboptimal_explanations": {"carry__v": "carry 只强调携带，没有「朝这里带来」的方向含义，用 bring 更地道。"}, "explanation_zh": "come 表明方向朝向说话人所在处，用 bring。", "difficulty_tier": 2}, {"id": "ex_borrow_1", "lexeme_id": "borrow__v", "cluster_id": "cluster_borrow_lend_keep", "sentence_en": "May I {{target}} your dictionary for a second to check a spelling?", "target_surface": "borrow", "sentence_zh": "我可以【借入/借用一下】你的词典查个拼写吗？", "prompt_zh_highlight": "借入", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "向对方借进东西（borrow from），用 borrow。", "difficulty_tier": 2}, {"id": "ex_lend_1", "lexeme_id": "lend__v", "cluster_id": "cluster_borrow_lend_keep", "sentence_en": "She was kind enough to {{target}} her umbrella to a stranger in the rain.", "target_surface": "lend", "sentence_zh": "她好心地在雨中把伞【借给】了一位陌生人。", "prompt_zh_highlight": "借出", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "把自己的东西借给别人（lend sth to sb），用 lend。", "difficulty_tier": 2}, {"id": "ex_keep_1", "lexeme_id": "keep__v", "cluster_id": "cluster_borrow_lend_keep", "sentence_en": "Students are allowed to {{target}} library books for up to three weeks.", "target_surface": "keep", "sentence_zh": "学生最多可以将图书馆的书【借阅保存】三周。", "prompt_zh_highlight": "借阅保存（持续时间）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "句尾出现持续时间段 for up to three weeks，不能用瞬间动词 borrow，必须用延续性动词 keep。", "difficulty_tier": 4}, {"id": "ex_win_1", "lexeme_id": "win__v", "cluster_id": "cluster_win_beat_defeat", "sentence_en": "Our school debate team managed to {{target}} the regional championship.", "target_surface": "win", "sentence_zh": "我们校辩论队成功【赢得】了地区冠军。", "prompt_zh_highlight": "赢得（奖杯/冠军）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "宾语是 championship（冠军头衔），只能用 win。", "difficulty_tier": 2}, {"id": "ex_beat_1", "lexeme_id": "beat__v", "cluster_id": "cluster_win_beat_defeat", "sentence_en": "We finally {{target}} the defending champions by two points.", "target_surface": "beat", "sentence_zh": "我们最终以两分优势【打败】了卫冕冠军队。", "prompt_zh_highlight": "打败（对手）", "acceptable_lexeme_ids": ["defeat__v"], "suboptimal_explanations": {"defeat__v": "defeat 语法正确但语体偏正式，日常球赛比分领先打败对手用 beat 更自然。"}, "explanation_zh": "宾语是对手队伍（the defending champions），体育比赛中最常用 beat。", "difficulty_tier": 3}, {"id": "ex_defeat_1", "lexeme_id": "defeat__v", "cluster_id": "cluster_win_beat_defeat", "sentence_en": "The allied forces worked together to {{target}} the invading army.", "target_surface": "defeat", "sentence_zh": "盟军协同作战，最终【击败】了入侵军队。", "prompt_zh_highlight": "击败（正式/战争）", "acceptable_lexeme_ids": ["beat__v"], "suboptimal_explanations": {"beat__v": "beat 偏口语和体育赛事，战争语境下击败敌军用 defeat 更正式贴切。"}, "explanation_zh": "战争、历史或重大正式较量中击败敌军，用 defeat 最贴切。", "difficulty_tier": 3}, {"id": "ex_rise_1", "lexeme_id": "rise__v", "cluster_id": "cluster_raise_rise_arise", "sentence_en": "Sea levels continue to {{target}} as global temperatures climb.", "target_surface": "rise", "sentence_zh": "随着全球气温攀升，海平面持续【上升】。", "prompt_zh_highlight": "上升（不及物）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "海平面自行升高且后无宾语，必须用不及物动词 rise。", "difficulty_tier": 2}, {"id": "ex_raise_1", "lexeme_id": "raise__v", "cluster_id": "cluster_raise_rise_arise", "sentence_en": "The charity concert aims to {{target}} funds for rural libraries.", "target_surface": "raise", "sentence_zh": "这场慈善音乐会旨在为乡村图书馆【筹集】资金。", "prompt_zh_highlight": "筹集（及物）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "后直接接宾语 funds（资金），表示「筹款」固定用及物动词 raise。", "difficulty_tier": 3}, {"id": "ex_arise_1", "lexeme_id": "arise__v", "cluster_id": "cluster_raise_rise_arise", "sentence_en": "Unexpected technical problems may {{target}} during the launch.", "target_surface": "arise", "sentence_zh": "发布过程中可能会【出现】意想不到的技术问题。", "prompt_zh_highlight": "出现（问题）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "抽象主语 technical problems「突然出现/产生」，用不及物动词 arise。", "difficulty_tier": 4}, {"id": "ex_arouse_1", "lexeme_id": "arouse__v", "cluster_id": "cluster_raise_rise_arise", "sentence_en": "The strange footprints immediately {{target}} the detective's suspicion.", "target_surface": "aroused", "sentence_zh": "奇怪的脚印立刻【唤起/激起】了侦探的怀疑。", "prompt_zh_highlight": "唤起/激起", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "激起某种情绪、怀疑或好奇心（suspicion），用及物动词 arouse。", "difficulty_tier": 4}, {"id": "ex_fit_1", "lexeme_id": "fit__v", "cluster_id": "cluster_fit_suit_match", "sentence_en": "These running shoes {{target}} me perfectly—neither too tight nor too loose.", "target_surface": "fit", "sentence_zh": "这双跑鞋我穿着大小【合脚】——不紧也不松。", "prompt_zh_highlight": "合脚（尺码）", "acceptable_lexeme_ids": ["suit__v"], "suboptimal_explanations": {"suit__v": "suit 指颜色或款式适合，尺码松紧合适必须用 fit。"}, "explanation_zh": "明确提到不紧不松（尺码大小合适），最佳答案是 fit。", "difficulty_tier": 3}, {"id": "ex_suit_1", "lexeme_id": "suit__v", "cluster_id": "cluster_fit_suit_match", "sentence_en": "Dark green really {{target}} your skin tone and calm style.", "target_surface": "suits", "sentence_zh": "墨绿色非常【适合】你的肤色和沉稳风格。", "prompt_zh_highlight": "适合（颜色/风格）", "acceptable_lexeme_ids": ["fit__v"], "suboptimal_explanations": {"fit__v": "fit 指尺寸大小合身，颜色与风格适合某人应用 suit。"}, "explanation_zh": "颜色与气质风格适合某人，用 suit 最地道。", "difficulty_tier": 3}, {"id": "ex_match_1", "lexeme_id": "match__v", "cluster_id": "cluster_fit_suit_match", "sentence_en": "Does this grey tie {{target}} my white shirt?", "target_surface": "match", "sentence_zh": "这条灰色领带和我的白衬衫【相配】吗？", "prompt_zh_highlight": "相配（两物协调）", "acceptable_lexeme_ids": ["suit__v"], "suboptimal_explanations": {"suit__v": "suit 通常是物适合人，两件物品互相搭配用 match 更精准。"}, "explanation_zh": "两件单品（领带与衬衫）之间颜色款式互相搭配，用 match。", "difficulty_tier": 3}, {"id": "ex_receive_1", "lexeme_id": "receive__v", "cluster_id": "cluster_receive_accept", "sentence_en": "She {{target}} an expensive gift from the supplier, but she decided to return it.", "target_surface": "received", "sentence_zh": "她【收到】了供应商寄来的贵重礼物，但决定退回去。", "prompt_zh_highlight": "收到（未接受）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "后半句说「决定退回」，说明只是客观收到而并未接受，只能用 receive。", "difficulty_tier": 3}, {"id": "ex_accept_1", "lexeme_id": "accept__v", "cluster_id": "cluster_receive_accept", "sentence_en": "After careful thought, he gladly {{target}} the offer from the university.", "target_surface": "accepted", "sentence_zh": "深思熟虑后，他欣然【接受】了这所大学的录取邀请。", "prompt_zh_highlight": "接受（主观同意）", "acceptable_lexeme_ids": ["receive__v"], "suboptimal_explanations": {"receive__v": "receive 仅表示客观收到通知，欣然答应接受录取应用 accept。"}, "explanation_zh": "gladly（欣然）表明主观愿意并答应接受，最佳答案是 accept。", "difficulty_tier": 3}, {"id": "ex_damage_1", "lexeme_id": "damage__v", "cluster_id": "cluster_damage_destroy_ruin", "sentence_en": "The hailstorm slightly {{target}} the roof, which can be repaired tomorrow.", "target_surface": "damaged", "sentence_zh": "冰雹轻微【损坏】了屋顶，明天就能修好。", "prompt_zh_highlight": "损坏（可修复）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "slightly 与 can be repaired 明确指出是可修复的局部损坏，用 damage。", "difficulty_tier": 3}, {"id": "ex_destroy_1", "lexeme_id": "destroy__v", "cluster_id": "cluster_damage_destroy_ruin", "sentence_en": "The earthquake completely {{target}} hundreds of old buildings in the valley.", "target_surface": "destroyed", "sentence_zh": "地震彻底【摧毁】了山谷里数百座老建筑。", "prompt_zh_highlight": "彻底摧毁", "acceptable_lexeme_ids": ["ruin__v"], "suboptimal_explanations": {"ruin__v": "ruin 偏重毁掉价值或计划，地震彻底毁灭建筑用 destroy 更精准。"}, "explanation_zh": "completely 强调完全夷为平地、无法修复，用 destroy 最贴切。", "difficulty_tier": 3}, {"id": "ex_ruin_1", "lexeme_id": "ruin__v", "cluster_id": "cluster_damage_destroy_ruin", "sentence_en": "Three days of nonstop rain completely {{target}} our camping holiday.", "target_surface": "ruined", "sentence_zh": "连下三天雨彻底【毁掉】了我们的露营假期。", "prompt_zh_highlight": "毁掉（假期/计划）", "acceptable_lexeme_ids": ["destroy__v"], "suboptimal_explanations": {"destroy__v": "destroy 偏物理毁灭，破坏假期或计划用 ruin 更自然地道。"}, "explanation_zh": "糟蹋原本美好的假期、心情或计划，最地道的是 ruin。", "difficulty_tier": 4}, {"id": "ex_discover_1", "lexeme_id": "discover__v", "cluster_id": "cluster_discover_invent_create", "sentence_en": "Astronomers recently {{target}} a new planet orbiting a distant star.", "target_surface": "discovered", "sentence_zh": "天文学家最近【发现】了一颗绕遥远恒星运行的新行星。", "prompt_zh_highlight": "发现（客观存在）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "行星原本就在宇宙中存在，只是刚被人类找到，用 discover。", "difficulty_tier": 2}, {"id": "ex_invent_1", "lexeme_id": "invent__v", "cluster_id": "cluster_discover_invent_create", "sentence_en": "Alexander Graham Bell is widely credited with {{target}} the telephone.", "target_surface": "inventing", "sentence_zh": "亚历山大·格雷厄姆·贝尔被公认为【发明】了电话。", "prompt_zh_highlight": "发明（新设备）", "acceptable_lexeme_ids": ["create__v"], "suboptimal_explanations": {"create__v": "create 偏艺术或抽象创造，科学仪器的发明用 invent 更精准。"}, "explanation_zh": "电话是人类从无到有造出的新装置，用 invent。", "difficulty_tier": 2}, {"id": "ex_treat_1", "lexeme_id": "treat__v", "cluster_id": "cluster_cure_treat_heal", "sentence_en": "The hospital is currently {{target}} twelve patients injured in the fire.", "target_surface": "treating", "sentence_zh": "医院目前正在【治疗】十二名在火灾中受伤的病人。", "prompt_zh_highlight": "治疗（进行中）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "强调医生正在进行的救治过程，用 treat。", "difficulty_tier": 3}, {"id": "ex_cure_1", "lexeme_id": "cure__v", "cluster_id": "cluster_cure_treat_heal", "sentence_en": "Scientists hope the new medicine will permanently {{target}} the rare disease.", "target_surface": "cure", "sentence_zh": "科学家希望这种新药能彻底【治愈】这种罕见病。", "prompt_zh_highlight": "彻底治愈", "acceptable_lexeme_ids": ["treat__v"], "suboptimal_explanations": {"treat__v": "treat 仅指医治过程不保证痊愈，彻底根治疾病用 cure。"}, "explanation_zh": "permanently 强调完全根治的结果，用 cure 最准确。", "difficulty_tier": 3}, {"id": "ex_heal_1", "lexeme_id": "heal__v", "cluster_id": "cluster_cure_treat_heal", "sentence_en": "With proper rest, the cut on your finger will {{target}} within a week.", "target_surface": "heal", "sentence_zh": "只要好好休息，你手指上的伤口一周内就会【愈合】。", "prompt_zh_highlight": "愈合（伤口）", "acceptable_lexeme_ids": ["cure__v"], "suboptimal_explanations": {"cure__v": "cure 通常用于治愈内科疾病，外伤愈合用地道动词 heal。"}, "explanation_zh": "手指割伤（cut）自然长好愈合，必须用 heal。", "difficulty_tier": 3}, {"id": "ex_trip_1", "lexeme_id": "trip__n", "cluster_id": "cluster_trip_journey_tour_voyage", "sentence_en": "My manager left for Shanghai on a two-day business {{target}}.", "target_surface": "trip", "sentence_zh": "我经理去上海进行为期两天的商务【出差/短途旅行】了。", "prompt_zh_highlight": "出差/短途旅行", "acceptable_lexeme_ids": ["journey__n"], "suboptimal_explanations": {"journey__n": "journey 偏长途奔波，两天商务出行用 business trip 最地道。"}, "explanation_zh": "商务出差固定表达为 business trip。", "difficulty_tier": 2}, {"id": "ex_voyage_1", "lexeme_id": "voyage__n", "cluster_id": "cluster_trip_journey_tour_voyage", "sentence_en": "Zheng He led seven historic sea {{target}} across the Indian Ocean.", "target_surface": "voyages", "sentence_zh": "郑和率领船队完成了七次横渡印度洋的历史性海上【航行】。", "prompt_zh_highlight": "海上航行", "acceptable_lexeme_ids": ["journey__n"], "suboptimal_explanations": {"journey__n": "journey 泛指陆路或抽象旅程，跨海远航用 voyage 最准确。"}, "explanation_zh": "海上远航特指 voyage（复数 voyages）。", "difficulty_tier": 4}, {"id": "ex_tour_1", "lexeme_id": "tour__n", "cluster_id": "cluster_trip_journey_tour_voyage", "sentence_en": "We booked a guided {{target}} of the ancient palace and its gardens.", "target_surface": "tour", "sentence_zh": "我们预订了带讲解员的古宫殿与园林【观光游览】。", "prompt_zh_highlight": "观光游览", "acceptable_lexeme_ids": ["trip__n"], "suboptimal_explanations": {"trip__n": "trip 偏往返行程，带讲解的参观游览用 tour 更贴切。"}, "explanation_zh": "带导游参观多个景点的游览用 guided tour。", "difficulty_tier": 3}, {"id": "ex_profession_1", "lexeme_id": "profession__n", "cluster_id": "cluster_job_career", "sentence_en": "Medicine and law have long been respected as demanding {{target}}.", "target_surface": "professions", "sentence_zh": "医学和法律长期以来都被视为要求极高的【专门职业】。", "prompt_zh_highlight": "专门职业", "acceptable_lexeme_ids": ["career__n", "job__n"], "suboptimal_explanations": {"career__n": "career 指个人终生职业生涯，泛指需专业执照的行业用 profession 更贴切。", "job__n": "job 偏具体打工岗位，医学和法律这类专业领域用 profession 更正式。"}, "explanation_zh": "医生、律师等需要专业资质的行业，最精准的词是 profession。", "difficulty_tier": 4}, {"id": "ex_career_1", "lexeme_id": "career__n", "cluster_id": "cluster_job_career", "sentence_en": "She began her teaching {{target}} in a small mountain village.", "target_surface": "career", "sentence_zh": "她在一座小山村开始了她的教书【职业生涯】。", "prompt_zh_highlight": "职业生涯", "acceptable_lexeme_ids": ["job__n"], "suboptimal_explanations": {"job__n": "job 仅指某一份具体工作，强调贯穿一生的教育事业用 career 更佳。"}, "explanation_zh": "指长达数十年的个人事业轨迹，用 career 最自然。", "difficulty_tier": 3}, {"id": "ex_scenery_1", "lexeme_id": "scenery__n", "cluster_id": "cluster_scene_scenery_sight_view", "sentence_en": "Guilin is famous around the world for its breathtaking natural {{target}}.", "target_surface": "scenery", "sentence_zh": "桂林以其令人叹为观止的自然【风光】闻名世界。", "prompt_zh_highlight": "自然风光（总称）", "acceptable_lexeme_ids": ["view__n"], "suboptimal_explanations": {"view__n": "view 指从某个特定窗口/高处望见的局部视野，整体山水风光用 scenery。"}, "explanation_zh": "某地区整体的自然山水风光，用不可数名词 scenery 最精准。", "difficulty_tier": 3}, {"id": "ex_view_1", "lexeme_id": "view__n", "cluster_id": "cluster_scene_scenery_sight_view", "sentence_en": "Our hotel room on the tenth floor offers a wonderful {{target}} of the lake.", "target_surface": "view", "sentence_zh": "我们十楼的酒店房间可以欣赏到极美的湖景【视野】。", "prompt_zh_highlight": "视野景色", "acceptable_lexeme_ids": ["scenery__n"], "suboptimal_explanations": {"scenery__n": "scenery 不与不定冠词 a 连用，从窗口望出去的视野用 view。"}, "explanation_zh": "从房间窗户望出去看到的景色，固定用 a view of。", "difficulty_tier": 3}, {"id": "ex_scene_1", "lexeme_id": "scene__n", "cluster_id": "cluster_scene_scenery_sight_view", "sentence_en": "Police arrived at the {{target}} of the robbery within five minutes.", "target_surface": "scene", "sentence_zh": "警方在五分钟内赶到了抢劫案【现场】。", "prompt_zh_highlight": "事发现场", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "案件或事故的发生现场固定用 the scene of。", "difficulty_tier": 3}, {"id": "ex_accident_1", "lexeme_id": "accident__n", "cluster_id": "cluster_accident_incident_event", "sentence_en": "Heavy fog caused a serious traffic {{target}} on the highway this morning.", "target_surface": "accident", "sentence_zh": "今早的大雾在高速公路上引发了一起严重的交通【事故】。", "prompt_zh_highlight": "交通事故", "acceptable_lexeme_ids": ["incident__n"], "suboptimal_explanations": {"incident__n": "incident 偏小插曲或治安冲突，车祸固定用 traffic accident。"}, "explanation_zh": "造成损失或伤亡的意外交通事故，用 traffic accident。", "difficulty_tier": 2}, {"id": "ex_event_1", "lexeme_id": "event__n", "cluster_id": "cluster_accident_incident_event", "sentence_en": "The 100-meter dash is always the most exciting {{target}} of the sports meet.", "target_surface": "event", "sentence_zh": "百米短跑总是运动会上最激动人心的【比赛项目】。", "prompt_zh_highlight": "比赛项目", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "体育赛事中的单个竞赛项目或重大公开活动用 event。", "difficulty_tier": 3}, {"id": "ex_adapt_1", "lexeme_id": "adapt__v", "cluster_id": "cluster_adapt_adopt_adjust", "sentence_en": "It took the freshman a whole month to {{target}} to college life.", "target_surface": "adapt", "sentence_zh": "这位大一新生花了整整一个月才【适应】大学生活。", "prompt_zh_highlight": "适应（新环境）", "acceptable_lexeme_ids": ["adjust__v"], "suboptimal_explanations": {"adjust__v": "adjust to 也可用，但强调身心整体融入新环境时 adapt to 最常见。"}, "explanation_zh": "适应全新的生活环境（adapt to），用 adapt。", "difficulty_tier": 3}, {"id": "ex_adopt_1", "lexeme_id": "adopt__v", "cluster_id": "cluster_adapt_adopt_adjust", "sentence_en": "The city council voted to {{target}} a stricter waste-sorting policy.", "target_surface": "adopt", "sentence_zh": "市议会投票决定【采纳】更严格的垃圾分类政策。", "prompt_zh_highlight": "采纳（政策）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "正式批准并采纳一项政策或方案，用 adopt，切勿拼成 adapt。", "difficulty_tier": 3}, {"id": "ex_adjust_1", "lexeme_id": "adjust__v", "cluster_id": "cluster_adapt_adopt_adjust", "sentence_en": "You can {{target}} the height of the desk chair with this handle.", "target_surface": "adjust", "sentence_zh": "你可以用这个手柄【调节】办公椅的高度。", "prompt_zh_highlight": "调节（高度）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "对机械高度、参数或音量进行微调，只能用 adjust。", "difficulty_tier": 3}, {"id": "ex_alone_1", "lexeme_id": "alone__adj", "cluster_id": "cluster_alone_lonely", "sentence_en": "Although she lives {{target}} in the studio, she never feels bored.", "target_surface": "alone", "sentence_zh": "尽管她【独自一人】住在工作室里，但她从不觉得无聊。", "prompt_zh_highlight": "独自一人（客观）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "描述客观居住状态「独自一人」，用 alone。", "difficulty_tier": 2}, {"id": "ex_lonely_1", "lexeme_id": "lonely__adj", "cluster_id": "cluster_alone_lonely", "sentence_en": "Even in a crowded city, people can sometimes feel deeply {{target}}.", "target_surface": "lonely", "sentence_zh": "即使身处拥挤的城市，人们有时也会感到深深【孤独】。", "prompt_zh_highlight": "孤独（主观情感）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "身处人群中依然感到内心孤单，强调主观情感必须用形容词 lonely。", "difficulty_tier": 3}, {"id": "ex_historic_1", "lexeme_id": "historic__adj", "cluster_id": "cluster_historic_historical", "sentence_en": "Signing the peace treaty was a truly {{target}} moment for both nations.", "target_surface": "historic", "sentence_zh": "签署和平条约对两国而言都是真正【具有重大历史意义的】时刻。", "prompt_zh_highlight": "具重大历史意义的", "acceptable_lexeme_ids": ["historical__adj"], "suboptimal_explanations": {"historical__adj": "historical 仅指「历史题材的/与历史有关的」，强调里程碑意义用 historic。"}, "explanation_zh": "强调载入史册的重要时刻，用 historic。", "difficulty_tier": 4}, {"id": "ex_economical_1", "lexeme_id": "economical__adj", "cluster_id": "cluster_economic_economical", "sentence_en": "This compact electric car is very {{target}} for daily commuting.", "target_surface": "economical", "sentence_zh": "这辆紧凑型电动车用于日常通勤非常【省钱实惠】。", "prompt_zh_highlight": "省钱实惠的", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "强调省钱、低能耗，用 economical 而非 economic。", "difficulty_tier": 4}, {"id": "ex_sensible_1", "lexeme_id": "sensible__adj", "cluster_id": "cluster_sensible_sensitive", "sentence_en": "Bringing a light jacket to the mountains is a {{target}} decision.", "target_surface": "sensible", "sentence_zh": "去爬山带件薄外套是个【明智合理的】决定。", "prompt_zh_highlight": "明智合理的", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "表示「头脑清醒、明智务实的」，用 sensible，切勿与 sensitive（敏感的）混淆。", "difficulty_tier": 4}, {"id": "ex_sensitive_1", "lexeme_id": "sensitive__adj", "cluster_id": "cluster_sensible_sensitive", "sentence_en": "My eyes are quite {{target}} to bright sunlight in summer.", "target_surface": "sensitive", "sentence_zh": "夏天我的眼睛对强烈阳光非常【敏感】。", "prompt_zh_highlight": "敏感的", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "对外界光线或刺激反应强烈（be sensitive to），用 sensitive。", "difficulty_tier": 3}, {"id": "ex_considerate_1", "lexeme_id": "considerate__adj", "cluster_id": "cluster_considerate_considerable", "sentence_en": "It was very {{target}} of you to turn down the music while I was studying.", "target_surface": "considerate", "sentence_zh": "我学习时你把音乐调小了，真是太【体贴周到】了。", "prompt_zh_highlight": "体贴周到的", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "夸赞他人替自己着想（It is considerate of sb to do），用 considerate。", "difficulty_tier": 4}, {"id": "ex_considerable_1", "lexeme_id": "considerable__adj", "cluster_id": "cluster_considerate_considerable", "sentence_en": "Learning a new language requires a {{target}} amount of daily practice.", "target_surface": "considerable", "sentence_zh": "学习一门新语言需要【相当可观的】每日练习量。", "prompt_zh_highlight": "相当可观的", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "修饰数量（amount），表示「相当大的、可观的」，用 considerable。", "difficulty_tier": 4}, {"id": "ex_water_v_1", "lexeme_id": "water__v", "cluster_id": "cluster_pos_water", "sentence_en": "Could you help me {{target}} the balcony plants while I am away?", "target_surface": "water", "sentence_zh": "我不在家的时候，能帮我给阳台的植物【浇水】吗？", "prompt_zh_highlight": "浇水（动词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "help sb do sth 结构要求填动词原形，water 在此作动词「浇水」。", "difficulty_tier": 2}, {"id": "ex_water_n_1", "lexeme_id": "water__n", "cluster_id": "cluster_pos_water", "sentence_en": "Please drink plenty of warm {{target}} after running.", "target_surface": "water", "sentence_zh": "跑步后请多喝温【水】。", "prompt_zh_highlight": "水（名词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "plenty of warm 后接不可数名词，water 在此作名词「水」。", "difficulty_tier": 1}, {"id": "ex_book_v_1", "lexeme_id": "book__v", "cluster_id": "cluster_pos_book", "sentence_en": "We should {{target}} our train tickets early before the holiday rush.", "target_surface": "book", "sentence_zh": "我们应该在节假日高峰前尽早【预订】火车票。", "prompt_zh_highlight": "预订（动词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "情态动词 should 后接动词原形，book 作动词意为「预订」。", "difficulty_tier": 2}, {"id": "ex_address_v_1", "lexeme_id": "address__v", "cluster_id": "cluster_pos_address", "sentence_en": "The new software update aims to {{target}} several critical security bugs.", "target_surface": "address", "sentence_zh": "这次软件更新旨在【解决/处理】几个关键安全漏洞。", "prompt_zh_highlight": "解决/处理（动词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "aim to 后接动词原形，address bugs 意为「着手解决漏洞」。", "difficulty_tier": 3}, {"id": "ex_chair_v_1", "lexeme_id": "chair__v", "cluster_id": null, "sentence_en": "Professor Lin was invited to {{target}} the international climate forum.", "target_surface": "chair", "sentence_zh": "林教授受邀【主持】这场国际气候论坛。", "prompt_zh_highlight": "主持（动词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "be invited to 后接动词原形，chair a forum 意为「主持论坛」。", "difficulty_tier": 3}, {"id": "ex_fine_v_1", "lexeme_id": "fine__v", "cluster_id": "cluster_pos_fine", "sentence_en": "Drivers who park illegally here will be {{target}} two hundred yuan.", "target_surface": "fined", "sentence_zh": "在这里违停的司机将被【罚款】两百元。", "prompt_zh_highlight": "罚款（动词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "will be + 过去分词构成被动语态，fine 作动词意为「处以罚款」。", "difficulty_tier": 3}, {"id": "ex_present_v_1", "lexeme_id": "present__v", "cluster_id": "cluster_pos_present", "sentence_en": "The mayor will {{target}} the gold medal to the winning team.", "target_surface": "present", "sentence_zh": "市长将向获胜队伍【颁发】金牌。", "prompt_zh_highlight": "颁发（动词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "will 后接动词原形，present sth to sb 意为「把奖品颁发给某人」。", "difficulty_tier": 3}, {"id": "ex_present_adj_1", "lexeme_id": "present__adj", "cluster_id": "cluster_pos_present", "sentence_en": "All the members {{target}} at the meeting agreed with the proposal.", "target_surface": "present", "sentence_zh": "所有【出席】会议的成员都同意这项提议。", "prompt_zh_highlight": "出席的（形容词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "present 置于名词 members 后作后置定语，意为「在场的、出席的」。", "difficulty_tier": 3}, {"id": "ex_object_v_1", "lexeme_id": "object__v", "cluster_id": "cluster_pos_object", "sentence_en": "Many local residents strongly {{target}} to building a factory near the park.", "target_surface": "object", "sentence_zh": "许多当地居民强烈【反对】在公园附近建工厂。", "prompt_zh_highlight": "反对（动词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "固定搭配 object to doing sth（反对做某事），object 在此作谓语动词。", "difficulty_tier": 3}, {"id": "ex_sentence_v_1", "lexeme_id": "sentence__v", "cluster_id": null, "sentence_en": "The thief was {{target}} to three years in prison by the judge.", "target_surface": "sentenced", "sentence_zh": "这名小偷被法官【宣判】入狱三年。", "prompt_zh_highlight": "宣判（动词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "be sentenced to... 固定被动搭配，意为「被判处……刑罚」。", "difficulty_tier": 3}, {"id": "ex_desert_v_1", "lexeme_id": "desert__v", "cluster_id": null, "sentence_en": "True friends will never {{target}} you when you are in trouble.", "target_surface": "desert", "sentence_zh": "真正的朋友绝不会在你陷入困境时【抛弃】你。", "prompt_zh_highlight": "抛弃（动词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "will never 后接动词原形，desert 作动词意为「抛弃、舍弃」。", "difficulty_tier": 3}, {"id": "ex_bear_v_1", "lexeme_id": "bear__v", "cluster_id": null, "sentence_en": "I can hardly {{target}} the noisy construction outside my window.", "target_surface": "bear", "sentence_zh": "我几乎无法【忍受】窗外吵闹的施工声。", "prompt_zh_highlight": "忍受（动词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "can hardly 后接动词原形，bear 作动词意为「忍受」。", "difficulty_tier": 2}, {"id": "ex_store_v_1", "lexeme_id": "store__v", "cluster_id": null, "sentence_en": "Please {{target}} the medicine in a cool, dry place away from children.", "target_surface": "store", "sentence_zh": "请将药品【存放】在阴凉干燥、儿童接触不到的地方。", "prompt_zh_highlight": "存放（动词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "祈使句动词原形，store 作动词意为「储存、存放」。", "difficulty_tier": 2}, {"id": "ex_firm_n_1", "lexeme_id": "firm__n", "cluster_id": null, "sentence_en": "After graduation, he joined an international accounting {{target}}.", "target_surface": "firm", "sentence_zh": "毕业后，他加入了一家国际会计师【事务所/公司】。", "prompt_zh_highlight": "事务所/公司（名词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "不定冠词 an + 形容词后需填名词，firm 作名词意为「公司、事务所」。", "difficulty_tier": 3}, {"id": "ex_goods_1", "lexeme_id": "goods__n", "cluster_id": "cluster_plural_good_goods", "sentence_en": "The port handles thousands of tons of imported {{target}} every week.", "target_surface": "goods", "sentence_zh": "这个港口每周处理数千吨进口【货物/商品】。", "prompt_zh_highlight": "货物/商品", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "表示「货物、商品」必须用复数名词 goods，不能写成 good。", "difficulty_tier": 3}, {"id": "ex_customs_1", "lexeme_id": "customs__n", "cluster_id": "cluster_plural_custom_customs", "sentence_en": "All international passengers must clear {{target}} upon arrival.", "target_surface": "customs", "sentence_zh": "所有国际旅客抵达后都必须通过【海关】检查。", "prompt_zh_highlight": "海关", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "clear customs / pass through customs 意为「过海关」，必须用复数 customs。", "difficulty_tier": 3}, {"id": "ex_custom_1", "lexeme_id": "custom__n", "cluster_id": "cluster_plural_custom_customs", "sentence_en": "Giving red envelopes is a traditional Spring Festival {{target}} in China.", "target_surface": "custom", "sentence_zh": "发红包是中国春节的传统【习俗】。", "prompt_zh_highlight": "习俗（单数）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "不定冠词 a 后接单数名词 custom，意为「传统风俗」。", "difficulty_tier": 2}, {"id": "ex_papers_1", "lexeme_id": "papers__n", "cluster_id": "cluster_plural_paper_papers", "sentence_en": "Make sure you carry your travel {{target}} before heading to the embassy.", "target_surface": "papers", "sentence_zh": "去大使馆前请务必带齐你的旅行【文件/证件】。", "prompt_zh_highlight": "文件/证件", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "指官方文件、证件或论文时用复数 papers，单数 paper 仅指纸张。", "difficulty_tier": 3}, {"id": "ex_manners_1", "lexeme_id": "manners__n", "cluster_id": "cluster_plural_manner_manners", "sentence_en": "Chewing with your mouth open is considered bad {{target}}.", "target_surface": "manners", "sentence_zh": "张着嘴咀嚼被认为是不讲【礼貌】的行为。", "prompt_zh_highlight": "礼貌", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "表示「礼貌、礼仪」必须用复数 manners（good/bad manners）。", "difficulty_tier": 3}, {"id": "ex_arms_1", "lexeme_id": "arms__n", "cluster_id": "cluster_plural_arm_arms", "sentence_en": "The two countries signed an agreement to limit nuclear {{target}}.", "target_surface": "arms", "sentence_zh": "两国签署了一项限制核【武器】的协议。", "prompt_zh_highlight": "武器", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "指「武器、军备」时必须用复数 arms。", "difficulty_tier": 3}, {"id": "ex_works_1", "lexeme_id": "works__n", "cluster_id": null, "sentence_en": "The museum displays the complete {{target}} of the famous painter.", "target_surface": "works", "sentence_zh": "这家博物馆展出了这位著名画家的全部【作品】。", "prompt_zh_highlight": "作品", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "表示文学或艺术「作品」时用复数 works，而非不可数 work（工作）。", "difficulty_tier": 3}, {"id": "ex_damages_1", "lexeme_id": "damages__n", "cluster_id": "cluster_plural_damage_damages", "sentence_en": "The court ordered the company to pay heavy {{target}} to the victims.", "target_surface": "damages", "sentence_zh": "法院判令该公司向受害者支付巨额【赔偿金】。", "prompt_zh_highlight": "赔偿金", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "法律语境下「损害赔偿金」必须使用复数 damages。", "difficulty_tier": 4}, {"id": "ex_minutes_1", "lexeme_id": "minutes__n", "cluster_id": null, "sentence_en": "Sarah volunteered to take the {{target}} at today's project meeting.", "target_surface": "minutes", "sentence_zh": "萨拉主动提出在今天的项目会议上做【会议纪要】。", "prompt_zh_highlight": "会议纪要", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "take the minutes 是职场高频表达，意为「做会议记录」。", "difficulty_tier": 4}, {"id": "ex_woods_1", "lexeme_id": "woods__n", "cluster_id": null, "sentence_en": "We spotted a small deer while hiking through the quiet {{target}}.", "target_surface": "woods", "sentence_zh": "我们在安静的【树林】里徒步时发现了一只小鹿。", "prompt_zh_highlight": "树林", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "表示「树林」通常用复数 the woods，单数 wood 指木材。", "difficulty_tier": 2}, {"id": "ex_spirits_1", "lexeme_id": "spirits__n", "cluster_id": null, "sentence_en": "Despite the rain, the hikers remained in high {{target}}.", "target_surface": "spirits", "sentence_zh": "尽管下着雨，徒步者们依然保持着高昂的【情绪】。", "prompt_zh_highlight": "情绪", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "in high/low spirits 意为「兴高采烈/情绪低落」，必须用复数 spirits。", "difficulty_tier": 3}, {"id": "ex_friendly_1", "lexeme_id": "friendly__adj", "cluster_id": "cluster_ly_adjectives", "sentence_en": "The local shopkeeper gave us a warm and {{target}} smile.", "target_surface": "friendly", "sentence_zh": "当地店主给了我们一个温暖而【友好的】微笑。", "prompt_zh_highlight": "友好的（形容词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "修饰名词 smile 的是形容词，friendly 虽以 -ly 结尾但正是形容词！", "difficulty_tier": 2}, {"id": "ex_deadly_1", "lexeme_id": "deadly__adj", "cluster_id": "cluster_ly_adjectives", "sentence_en": "Scientists raced to develop a vaccine against the {{target}} virus.", "target_surface": "deadly", "sentence_zh": "科学家们争分夺秒地研发对抗这种【致命的】病毒的疫苗。", "prompt_zh_highlight": "致命的（形容词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "deadly 以 -ly 结尾却是形容词，直接作定语修饰名词 virus。", "difficulty_tier": 3}, {"id": "ex_costly_1", "lexeme_id": "costly__adj", "cluster_id": "cluster_ly_adjectives", "sentence_en": "Ignoring the safety warning turned out to be a {{target}} mistake.", "target_surface": "costly", "sentence_zh": "忽视安全警告最终成了一个【代价高昂的】错误。", "prompt_zh_highlight": "代价高昂的（形容词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "costly 是形容词，修饰名词 mistake，意为「代价惨重的」。", "difficulty_tier": 3}, {"id": "ex_timely_1", "lexeme_id": "timely__adj", "cluster_id": "cluster_ly_adjectives", "sentence_en": "We truly appreciate your {{target}} reminder before the deadline.", "target_surface": "timely", "sentence_zh": "非常感谢你在截止日期前发来的【及时的】提醒。", "prompt_zh_highlight": "及时的（形容词）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "timely 是形容词，直接修饰名词 reminder，切勿误当成副词。", "difficulty_tier": 3}, {"id": "ex_hardly_1", "lexeme_id": "hardly__adv", "cluster_id": "cluster_ly_hard_hardly", "sentence_en": "I could {{target}} hear what he was saying over the loud music.", "target_surface": "hardly", "sentence_zh": "音乐声太大，我【几乎听不清】他在说什么。", "prompt_zh_highlight": "几乎不", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "表示否定含义「几乎不」用 hardly，绝对不能写成 hard（努力地）。", "difficulty_tier": 2}, {"id": "ex_hard_1", "lexeme_id": "hard__adv", "cluster_id": "cluster_ly_hard_hardly", "sentence_en": "She has been training {{target}} all winter for the marathon.", "target_surface": "hard", "sentence_zh": "为了马拉松，她整个冬天都在【刻苦努力地】训练。", "prompt_zh_highlight": "努力地", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "表示「努力地」副词直接用 hard，不要画蛇添足写成 hardly！", "difficulty_tier": 2}, {"id": "ex_lately_1", "lexeme_id": "lately__adv", "cluster_id": "cluster_ly_late_lately", "sentence_en": "Have you read any good sci-fi novels {{target}}?", "target_surface": "lately", "sentence_zh": "你【最近】有没有读过什么好看的科幻小说？", "prompt_zh_highlight": "最近", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "现在完成时句尾表示「最近、近来」，用 lately（不要误以为是迟到）。", "difficulty_tier": 3}, {"id": "ex_closely_1", "lexeme_id": "closely__adv", "cluster_id": "cluster_ly_close_closely", "sentence_en": "The two research teams worked {{target}} together to solve the puzzle.", "target_surface": "closely", "sentence_zh": "两个研究团队【密切地】合作以攻克这个难题。", "prompt_zh_highlight": "密切地", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "表示抽象上的「紧密合作」，用 closely；空间距离靠近才用 close。", "difficulty_tier": 3}, {"id": "ex_highly_1", "lexeme_id": "highly__adv", "cluster_id": null, "sentence_en": "All her classmates speak {{target}} of her leadership skills.", "target_surface": "highly", "sentence_zh": "她的同学们都对她的领导力给予【高度】评价。", "prompt_zh_highlight": "高度地（抽象）", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "speak highly of 是固定搭配，表示抽象程度上的「高度评价」。", "difficulty_tier": 3}, {"id": "ex_widely_1", "lexeme_id": "widely__adv", "cluster_id": null, "sentence_en": "This open-source framework is {{target}} used by front-end developers.", "target_surface": "widely", "sentence_zh": "这个开源框架被前端开发者【广泛地】使用。", "prompt_zh_highlight": "广泛地", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "表示应用范围广用 widely，具体张开大口才用 wide。", "difficulty_tier": 2}, {"id": "ex_nearly_1", "lexeme_id": "nearly__adv", "cluster_id": null, "sentence_en": "It took us {{target}} three hours to finish the whole database migration.", "target_surface": "nearly", "sentence_zh": "我们花了【几乎】三个小时才完成整个数据库迁移。", "prompt_zh_highlight": "几乎", "acceptable_lexeme_ids": [], "suboptimal_explanations": {}, "explanation_zh": "修饰数量 three hours 表示「差不多、几乎」，用 nearly。", "difficulty_tier": 2}]};
+
+    // =========================================================================
+    // 4. 轻量原生 Supabase REST + Auth 客户端（零外部库依赖）
+    // =========================================================================
+    const CFG_KEY = 'lexicontext_sb_cfg_v1';
+    const AUTH_KEY = 'lexicontext_sb_session_v1';
+    const LOCAL_PROG_KEY = 'lexicontext_local_progress_v1';
+    const LOCAL_STATE_KEY = 'lexicontext_local_state_v1';
+
+    function getSupabaseConfig() {
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch {}
+      const url = (DEFAULT_SUPABASE_URL || saved.url || '').trim().replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
+      const key = (DEFAULT_SUPABASE_KEY || saved.key || '').trim();
+      return { url, key, ready: Boolean(url && key && url.startsWith('http')) };
+    }
+
+    function saveCustomSupabaseConfig(url, key) {
+      const cleanUrl = url.trim().replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
+      localStorage.setItem(CFG_KEY, JSON.stringify({ url: cleanUrl, key: key.trim() }));
+    }
+
+    function getStoredSession() {
+      try {
+        const raw = localStorage.getItem(AUTH_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch { return null; }
+    }
+
+    function setStoredSession(session) {
+      if (!session) localStorage.removeItem(AUTH_KEY);
+      else localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+    }
+
+    async function sbFetch(path, options = {}) {
+      const cfg = getSupabaseConfig();
+      if (!cfg.ready) throw new Error('尚未配置 Supabase URL 或 Publishable Key');
+      const session = getStoredSession();
+      const token = options.useUserToken && session && session.access_token ? session.access_token : cfg.key;
+      const headers = Object.assign(
+        {
+          'apikey': cfg.key,
+          'Authorization': 'Bearer ' + token,
+          'Content-Type': 'application/json',
+        },
+        options.headers || {}
+      );
+      const res = await fetch(cfg.url + path, {
+        method: options.method || 'GET',
+        headers,
+        body: options.body ? JSON.stringify(options.body) : undefined,
+      });
+      if (res.status === 401 && options.useUserToken && session && session.refresh_token && !options._retried) {
+        const refreshed = await sbRefreshSession(session.refresh_token);
+        if (refreshed) return sbFetch(path, Object.assign({}, options, { _retried: true }));
+      }
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+      if (!res.ok) {
+        const msg = (data && (data.msg || data.error_description || data.message || data.error)) || ('HTTP ' + res.status);
+        throw new Error(msg);
+      }
+      return data;
+    }
+
+    async function sbRefreshSession(refreshToken) {
+      try {
+        const data = await sbFetch('/auth/v1/token?grant_type=refresh_token', {
+          method: 'POST',
+          body: { refresh_token: refreshToken },
+        });
+        if (data && data.access_token) {
+          setStoredSession(data);
+          return data;
+        }
+      } catch {
+        setStoredSession(null);
+      }
+      return null;
+    }
+
+    async function sbSignIn(email, password) {
+      const data = await sbFetch('/auth/v1/token?grant_type=password', {
+        method: 'POST',
+        body: { email, password },
+      });
+      setStoredSession(data);
+      return data;
+    }
+
+    async function sbSignUp(email, password) {
+      const data = await sbFetch('/auth/v1/signup', {
+        method: 'POST',
+        body: { email, password },
+      });
+      if (data && data.access_token) setStoredSession(data);
+      return data;
+    }
+
+    async function sbSignOut() {
+      try { await sbFetch('/auth/v1/logout', { method: 'POST', useUserToken: true }); } catch {}
+      setStoredSession(null);
+    }
+
+    // =========================================================================
+    // 5. 核心算法：SRS + CAT + 动态出题 + 三级判题
+    // =========================================================================
+    function createInitialState() {
+      return {
+        difficulty_level: CAT_CONFIG.INITIAL_LEVEL,
+        streak_correct: 0,
+        streak_wrong: 0,
+        total_answered: 0,
+        total_correct: 0,
+        total_suboptimal: 0,
+        revenge_queue: [],
+      };
+    }
+
+    function createInitialProgress(lexemeId) {
+      return {
+        lexeme_id: lexemeId,
+        mastery: 0,
+        archived: false,
+        correct_count: 0,
+        suboptimal_count: 0,
+        wrong_count: 0,
+        consecutive_correct: 0,
+        last_question_type: '',
+        last_reviewed_at: null,
+        next_review_at: new Date().toISOString(),
+      };
+    }
+
+    function applySrsReview(prev, lexemeId, status, qType) {
+      const cur = prev || createInitialProgress(lexemeId);
+      let mastery = cur.mastery;
+      let consec = cur.consecutive_correct;
+      let shouldRevenge = false;
+
+      if (status === 'perfect') {
+        consec += 1;
+        const step = consec >= 3 && cur.mastery >= 2 ? 2 : 1;
+        mastery = Math.min(SRS_CONFIG.MAX_MASTERY, cur.mastery + step);
+      } else if (status === 'suboptimal') {
+        consec += 1;
+        mastery = cur.mastery < 3 ? cur.mastery + 1 : Math.min(SRS_CONFIG.MAX_MASTERY - 1, cur.mastery);
+      } else {
+        consec = 0;
+        mastery = Math.max(0, cur.mastery - 2);
+        shouldRevenge = true;
+      }
+
+      const archived = mastery >= SRS_CONFIG.MAX_MASTERY;
+      const archivedNow = !cur.archived && archived;
+      const baseHours = SRS_CONFIG.INTERVAL_HOURS[mastery] || 12;
+      const hours = status === 'suboptimal' ? Math.max(4, baseHours * 0.6) : baseHours;
+      const now = new Date();
+      const nextReview = new Date(now.getTime() + hours * 3600 * 1000).toISOString();
+
+      return {
+        updated: {
+          lexeme_id: lexemeId,
+          mastery,
+          archived,
+          correct_count: cur.correct_count + (status === 'perfect' ? 1 : 0),
+          suboptimal_count: cur.suboptimal_count + (status === 'suboptimal' ? 1 : 0),
+          wrong_count: cur.wrong_count + (status === 'wrong' ? 1 : 0),
+          consecutive_correct: consec,
+          last_question_type: qType,
+          last_reviewed_at: now.toISOString(),
+          next_review_at: nextReview,
+        },
+        archivedNow,
+        shouldRevenge,
+      };
+    }
+
+    function updateRevengeQueue(queue, lexemeId, status, qType, reason) {
+      const next = (queue || [])
+        .filter((item) => item.lexemeId !== lexemeId)
+        .map((item) => Object.assign({}, item, { dueAfter: Math.max(0, item.dueAfter - 1) }));
+      if (status === 'wrong') {
+        const span = SRS_CONFIG.REVENGE_DELAY_MAX - SRS_CONFIG.REVENGE_DELAY_MIN + 1;
+        const delay = SRS_CONFIG.REVENGE_DELAY_MIN + Math.floor(Math.random() * span);
+        next.push({ lexemeId, dueAfter: delay, avoidType: qType, reason });
+      }
+      if (next.length > SRS_CONFIG.MAX_REVENGE_QUEUE_SIZE) {
+        next.sort((a, b) => a.dueAfter - b.dueAfter);
+        return next.slice(0, SRS_CONFIG.MAX_REVENGE_QUEUE_SIZE);
+      }
+      return next;
+    }
+
+    function applyCatUpdate(st, status) {
+      let lv = Number(st.difficulty_level || 1.5);
+      let sc = st.streak_correct || 0;
+      let sw = st.streak_wrong || 0;
+      if (status === 'perfect') {
+        sc += 1; sw = 0;
+        lv = Math.min(CAT_CONFIG.MAX_LEVEL, lv + CAT_CONFIG.PERFECT_STEP_BASE + (sc >= CAT_CONFIG.STREAK_BONUS_AT ? CAT_CONFIG.STREAK_BONUS_STEP : 0));
+      } else if (status === 'suboptimal') {
+        sc += 1; sw = 0;
+        lv = Math.min(CAT_CONFIG.MAX_LEVEL, lv + CAT_CONFIG.SUBOPTIMAL_STEP);
+      } else {
+        sw += 1; sc = 0;
+        lv = Math.max(CAT_CONFIG.MIN_LEVEL, lv - CAT_CONFIG.WRONG_DROP_BASE - (sw >= 2 ? CAT_CONFIG.WRONG_STREAK_EXTRA : 0));
+      }
+      return Object.assign({}, st, {
+        difficulty_level: Number(lv.toFixed(2)),
+        streak_correct: sc,
+        streak_wrong: sw,
+        total_answered: (st.total_answered || 0) + 1,
+        total_correct: (st.total_correct || 0) + (status === 'perfect' ? 1 : 0),
+        total_suboptimal: (st.total_suboptimal || 0) + (status === 'suboptimal' ? 1 : 0),
+      });
+    }
+
+    function getDifficultyLabel(lv) {
+      if (lv < 1.65) return 'Lv.1 基础识别';
+      if (lv < 2.45) return 'Lv.2 词性词形';
+      if (lv < 3.25) return 'Lv.3 陷阱辨析';
+      return 'Lv.4 语境实战';
+    }
+
+    function sampleTargetTier(lv) {
+      const sigma = 0.85;
+      const tiers = [1, 2, 3, 4];
+      const weights = tiers.map((t) => Math.exp(-((t - lv) ** 2) / (2 * sigma * sigma)) + 0.04);
+      const total = weights.reduce((a, b) => a + b, 0);
+      let r = Math.random() * total;
+      for (let i = 0; i < tiers.length; i++) {
+        r -= weights[i];
+        if (r <= 0) return tiers[i];
+      }
+      return 2;
+    }
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+    function splitSentence(sentenceEn, targetSurface) {
+      if (sentenceEn.includes('{{target}}')) {
+        const [before, after] = sentenceEn.split('{{target}}');
+        return { before, highlight: targetSurface, after: after || '' };
+      }
+      return { before: sentenceEn + ' ', highlight: targetSurface, after: '' };
+    }
+
+    function levenshtein(a, b) {
+      const dp = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
+      for (let i = 0; i <= a.length; i++) dp[i][0] = i;
+      for (let j = 0; j <= b.length; j++) dp[0][j] = j;
+      for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        }
+      }
+      return dp[a.length][b.length];
+    }
+
+    function generateNextQuestion(dataset, progressMap, userState, mode, recentIds) {
+      const { lexemes, clusters, examples } = dataset;
+      const clusterMap = new Map(clusters.map((c) => [c.id, c]));
+      const exMap = new Map();
+      for (const e of examples) {
+        if (!exMap.has(e.lexeme_id)) exMap.set(e.lexeme_id, []);
+        exMap.get(e.lexeme_id).push(e);
+      }
+
+      const dueRev = (userState.revenge_queue || []).filter((x) => x.dueAfter <= 0).sort((a, b) => a.dueAfter - b.dueAfter)[0] || null;
+      let target = null, fromRevenge = false, avoidType = null;
+      if (dueRev) {
+        target = lexemes.find((l) => l.id === dueRev.lexemeId) || null;
+        if (target) { fromRevenge = true; avoidType = dueRev.avoidType; }
+      }
+
+      let targetTier = sampleTargetTier(userState.difficulty_level);
+      if (mode === 'fill') targetTier = Math.random() < 0.65 ? 4 : 3;
+      else if (mode === 'choice' && targetTier === 4) targetTier = 3;
+
+      if (!target) {
+        const now = Date.now();
+        const active = lexemes.filter((l) => !(progressMap[l.id] && progressMap[l.id].archived));
+        const pool = active.length > 0 ? active : lexemes;
+        const nonRec = pool.filter((l) => !recentIds.includes(l.id));
+        const base = nonRec.length >= 6 ? nonRec : pool;
+        const filtered = mode === 'fill'
+          ? base.filter((l) => (exMap.get(l.id) || []).length > 0 || l.cluster_id)
+          : base;
+        const workPool = filtered.length > 0 ? filtered : base;
+
+        const weighted = workPool.map((lex) => {
+          const p = progressMap[lex.id];
+          const isDue = p && !p.archived && new Date(p.next_review_at).getTime() <= now;
+          let w = Math.max(0.2, 2.2 - Math.abs(lex.difficulty_tier - targetTier) * 0.65);
+          if (isDue) w *= 2.4;
+          if (!p) w *= 1.35;
+          if (p && p.wrong_count > p.correct_count) w *= 1.6;
+          return { lex, w };
+        });
+        let r = Math.random() * weighted.reduce((s, x) => s + x.w, 0);
+        target = weighted[0].lex;
+        for (const x of weighted) { r -= x.w; if (r <= 0) { target = x.lex; break; } }
+      }
+
+      const cluster = target.cluster_id ? clusterMap.get(target.cluster_id) || null : null;
+      const exList = exMap.get(target.id) || [];
+      const example = exList.length > 0 ? pickRandom(exList) : null;
+
+      const clusterMembers = cluster ? lexemes.filter((l) => l.cluster_id === cluster.id) : [];
+      const canMulti = cluster && cluster.category === 'synonym' && new Set(clusterMembers.map((m) => m.word.toLowerCase())).size >= 2;
+      const isTrap = ['pos_bound', 'plural_shift', 'ly_adj', 'ly_adv_shift'].includes(target.trap_type);
+
+      let cands = [];
+      if (mode === 'fill') {
+        if (example) cands.push('context_fill', 'context_fill');
+        cands.push('constrained_fill');
+      } else if (mode === 'choice') {
+        if (targetTier >= 3 && canMulti) cands.push('zh_to_en_multi', 'zh_to_en_multi');
+        if (isTrap) cands.push('pos_trap_choice', 'pos_trap_choice');
+        if (example) cands.push('sentence_context');
+        cands.push('en_to_zh_single', 'zh_to_en_single');
+      } else {
+        if (targetTier === 1) {
+          cands = ['en_to_zh_single', 'zh_to_en_single'];
+          if (isTrap && Math.random() < 0.35) cands.push('pos_trap_choice');
+        } else if (targetTier === 2) {
+          cands = ['en_to_zh_single', 'zh_to_en_single'];
+          if (isTrap) cands.push('pos_trap_choice', 'pos_trap_choice');
+          if (example) cands.push('sentence_context', 'sentence_context');
+        } else if (targetTier === 3) {
+          if (canMulti) cands.push('zh_to_en_multi', 'zh_to_en_multi');
+          if (isTrap) cands.push('pos_trap_choice', 'pos_trap_choice');
+          if (example) cands.push('sentence_context');
+          cands.push('constrained_fill');
+        } else {
+          if (example) cands.push('context_fill', 'context_fill', 'context_fill');
+          cands.push('constrained_fill');
+          if (canMulti) cands.push('zh_to_en_multi');
+        }
+      }
+      if (avoidType) {
+        const sw = cands.filter((t) => t !== avoidType);
+        if (sw.length > 0) cands = sw;
+      }
+      const qType = pickRandom(cands.length > 0 ? cands : ['en_to_zh_single']);
+
+      const siblings = lexemes.filter((l) => l.id !== target.id && (l.base_word.toLowerCase() === target.base_word.toLowerCase() || l.word.toLowerCase() === target.word.toLowerCase()));
+      const sameClusterOthers = cluster ? lexemes.filter((l) => l.cluster_id === cluster.id && l.id !== target.id) : [];
+
+      if (qType === 'context_fill' && example) {
+        const bestAnswers = Array.from(new Set([target.word.toLowerCase(), example.target_surface.toLowerCase()]));
+        const acceptableAnswers = (example.acceptable_lexeme_ids || []).map((id) => {
+          const lx = lexemes.find((l) => l.id === id);
+          if (!lx) return null;
+          return {
+            word: lx.word.toLowerCase(),
+            lexemeId: lx.id,
+            explanation: (example.suboptimal_explanations && example.suboptimal_explanations[id]) ||
+              `${lx.word} 语义相近，但当前语境下 ${target.word} 更地道。`,
+          };
+        }).filter(Boolean);
+
+        return {
+          id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          type: 'context_fill', level: 4, modeGroup: 'fill', isMultiSelect: false, fromRevenge,
+          target, cluster, example, badgeText: '语境精准填空',
+          promptTitle: example.sentence_zh,
+          promptSubtitle: `填写最贴合【${example.prompt_zh_highlight}】语境的英文词（词性：${target.pos}）`,
+          posConstraint: target.pos,
+          sentenceParts: splitSentence(example.sentence_en, example.target_surface),
+          bestAnswers, acceptableAnswers,
+          correctDisplayText: example.target_surface.toLowerCase() === target.word.toLowerCase()
+            ? `${target.word} (${target.pos})`
+            : `${example.target_surface}（原形 ${target.word}，${target.pos}）`,
+          explanationZh: example.explanation_zh,
+        };
+      }
+
+      if (qType === 'constrained_fill') {
+        const hasPos = target.trap_type === 'pos_bound' || target.trap_type === 'plural_shift' || Math.random() < 0.6;
+        const pool = cluster && cluster.category === 'synonym' ? lexemes.filter((l) => l.cluster_id === cluster.id) : [target];
+        const valid = hasPos ? pool.filter((l) => l.pos === target.pos) : pool;
+        const bestAnswers = Array.from(new Set(valid.map((l) => l.word.toLowerCase()).concat(target.word.toLowerCase())));
+        const meaning = !hasPos && cluster && cluster.category === 'synonym' ? cluster.name_zh : target.meaning_zh;
+        return {
+          id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          type: 'constrained_fill', level: hasPos ? 4 : 3, modeGroup: 'fill', isMultiSelect: false, fromRevenge,
+          target, cluster, example,
+          badgeText: hasPos ? `词性约束填空 · ${target.pos}` : '词义拼写填空',
+          promptTitle: hasPos ? `【${target.pos}】${meaning}` : meaning,
+          promptSubtitle: hasPos ? `仅接受 ${target.pos} 词性的准确拼写` : '不限词性，写出任意符合该词义的英文词即可',
+          posConstraint: hasPos ? target.pos : null,
+          bestAnswers, acceptableAnswers: [],
+          correctDisplayText: bestAnswers.join(' / '),
+          explanationZh: target.trap_note_zh || target.nuance_zh || `${target.word} (${target.pos}) 意为「${target.meaning_zh}」。`,
+        };
+      }
+
+      if (qType === 'zh_to_en_multi' && cluster) {
+        const uniq = [], seen = new Set();
+        for (const m of shuffle(clusterMembers)) {
+          const k = m.word.toLowerCase();
+          if (!seen.has(k)) { seen.add(k); uniq.push(m); }
+          if (uniq.length >= 3) break;
+        }
+        const dists = shuffle(lexemes.filter((l) => l.cluster_id !== cluster.id && !seen.has(l.word.toLowerCase()))).slice(0, Math.max(2, 5 - uniq.length));
+        const options = shuffle([
+          ...uniq.map((l) => ({ id: l.id, label: l.word, sublabel: `${l.pos} ${l.meaning_zh}`, isCorrect: true })),
+          ...dists.map((l) => ({ id: l.id, label: l.word, sublabel: `${l.pos} ${l.meaning_zh}`, isCorrect: false, trapReason: `${l.word} (${l.pos}) 意为「${l.meaning_zh}」，不属于「${cluster.name_zh}」词簇。` })),
+        ]);
+        return {
+          id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          type: 'zh_to_en_multi', level: 3, modeGroup: 'choice', isMultiSelect: true, fromRevenge,
+          target, cluster, example, badgeText: '近义词簇 · 多选',
+          promptTitle: cluster.name_zh,
+          promptSubtitle: '多选题：请选出所有可表达该核心词义的英文词（需选全）',
+          options,
+          correctDisplayText: uniq.map((l) => `${l.word} (${l.pos})`).join('、'),
+          explanationZh: cluster.summary_zh,
+        };
+      }
+
+      if (qType === 'sentence_context' && example) {
+        const dists = [];
+        for (const s of siblings) {
+          dists.push({ lex: s, reason: s.pos !== target.pos ? `词性看错：句中作 ${target.pos}（${target.meaning_zh}），而非 ${s.pos}（${s.meaning_zh}）。` : `单复数/词形混淆：${s.word} 意为「${s.meaning_zh}」。` });
+        }
+        for (const o of sameClusterOthers) {
+          if (dists.length >= 3) break;
+          if (o.meaning_zh !== target.meaning_zh || o.pos !== target.pos) dists.push({ lex: o, reason: `该选项是 ${o.word} (${o.pos}) 的词义。` });
+        }
+        for (const f of shuffle(lexemes.filter((l) => l.id !== target.id && !dists.some((d) => d.lex.id === l.id) && l.meaning_zh !== target.meaning_zh))) {
+          if (dists.length >= 3) break;
+          dists.push({ lex: f, reason: `干扰项为 ${f.word} (${f.pos}) 的词义。` });
+        }
+        const options = shuffle([
+          { id: target.id, label: `【${target.pos}】${target.meaning_zh}`, isCorrect: true },
+          ...dists.slice(0, 3).map((d) => ({ id: d.lex.id, label: `【${d.lex.pos}】${d.lex.meaning_zh}`, isCorrect: false, trapReason: d.reason })),
+        ]);
+        return {
+          id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          type: 'sentence_context', level: siblings.length > 0 ? 3 : 2, modeGroup: 'choice', isMultiSelect: false, fromRevenge,
+          target, cluster, example, badgeText: '句内语境判定',
+          promptTitle: '判断句中高亮词的准确词性与词义',
+          promptSubtitle: '结合前后语法成分与搭配进行判定',
+          sentenceParts: splitSentence(example.sentence_en, example.target_surface),
+          options,
+          correctDisplayText: `【${target.pos}】${target.meaning_zh}`,
+          explanationZh: example.explanation_zh,
+        };
+      }
+
+      if (qType === 'pos_trap_choice' && target.trap_type === 'ly_adj') {
+        const fakeAdv = `【adv.】${target.meaning_zh.replace(/的$/, '')}地`;
+        const fillers = shuffle(lexemes.filter((l) => l.id !== target.id && l.trap_type !== 'ly_adj')).slice(0, 2);
+        const options = shuffle([
+          { id: target.id, label: `【${target.pos}】${target.meaning_zh}`, isCorrect: true },
+          { id: target.id + '_fake_adv', label: fakeAdv, isCorrect: false, trapReason: `-ly 词缀陷阱：${target.word} 以 -ly 结尾但它是形容词（adj.），不是副词！` },
+          ...fillers.map((l) => ({ id: l.id, label: `【${l.pos}】${l.meaning_zh}`, isCorrect: false, trapReason: `该释义属于 ${l.word} (${l.pos})。` })),
+        ]);
+        return {
+          id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          type: 'pos_trap_choice', level: 3, modeGroup: 'choice', isMultiSelect: false, fromRevenge,
+          target, cluster, example, badgeText: '-ly 词形陷阱',
+          promptTitle: target.word,
+          promptSubtitle: `${target.phonetic} · 警惕词缀误导，选出正确词性与词义`,
+          options,
+          correctDisplayText: `【${target.pos}】${target.meaning_zh}`,
+          explanationZh: target.trap_note_zh || `${target.word} 是典型的「名词 + ly → 形容词」结构。`,
+        };
+      }
+
+      if (qType === 'zh_to_en_single') {
+        const prio = shuffle([...siblings, ...sameClusterOthers]).filter((l) => l.word.toLowerCase() !== target.word.toLowerCase());
+        const dists = [], seen = new Set([target.word.toLowerCase()]);
+        for (const d of prio) {
+          if (!seen.has(d.word.toLowerCase())) { seen.add(d.word.toLowerCase()); dists.push(d); }
+          if (dists.length >= 2) break;
+        }
+        for (const o of shuffle(lexemes)) {
+          if (dists.length >= 3) break;
+          if (!seen.has(o.word.toLowerCase())) { seen.add(o.word.toLowerCase()); dists.push(o); }
+        }
+        const options = shuffle([
+          { id: target.id, label: target.word, sublabel: `${target.pos} ${target.phonetic}`, isCorrect: true },
+          ...dists.map((d) => ({
+            id: d.id, label: d.word, sublabel: `${d.pos} ${d.meaning_zh}`, isCorrect: false,
+            trapReason: d.base_word === target.base_word ? `单复数/词形混淆：${d.word} (${d.pos}) 意为「${d.meaning_zh}」。` : `${d.word} (${d.pos}) 意为「${d.meaning_zh}」。`,
+          })),
+        ]);
+        return {
+          id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          type: 'zh_to_en_single', level: target.difficulty_tier <= 2 ? 1 : 2, modeGroup: 'choice', isMultiSelect: false, fromRevenge,
+          target, cluster, example, badgeText: '看中选英 · 单选',
+          promptTitle: `【${target.pos}】${target.meaning_zh}`,
+          promptSubtitle: target.nuance_zh ? `语境提示：${target.nuance_zh}` : '选出最匹配的英文词项',
+          posConstraint: target.pos, options,
+          correctDisplayText: `${target.word} (${target.pos})`,
+          explanationZh: target.trap_note_zh || target.nuance_zh || `${target.word} (${target.pos}) 意为「${target.meaning_zh}」。`,
+        };
+      }
+
+      // 默认：词性强绑定 / 单复数变义 / 基础英选中文
+      const isPlural = target.trap_type === 'plural_shift';
+      const isLyAdv = target.trap_type === 'ly_adv_shift';
+      const sibOpts = siblings.slice(0, 2).map((s) => ({
+        id: s.id, label: s.meaning_zh, sublabel: `${s.word} (${s.pos})`, isCorrect: false,
+        trapReason: isPlural
+          ? `单复数变义混淆：「${s.meaning_zh}」是 ${s.word} (${s.pos}) 的意思，题干考的是 ${target.word}！`
+          : isLyAdv
+            ? `近形副词混淆：「${s.meaning_zh}」是 ${s.word} 的意思！`
+            : `词性看错：「${s.meaning_zh}」是 ${s.word} 作【${s.pos}】时的意思，本题限定【${target.pos}】！`,
+      }));
+      const fillers = shuffle(lexemes.filter((l) => l.id !== target.id && !siblings.some((s) => s.id === l.id) && l.meaning_zh !== target.meaning_zh))
+        .slice(0, 3 - sibOpts.length)
+        .map((l) => ({ id: l.id, label: l.meaning_zh, sublabel: `${l.word} (${l.pos})`, isCorrect: false, trapReason: `干扰项为 ${l.word} (${l.pos})。` }));
+      const options = shuffle([
+        { id: target.id, label: target.meaning_zh, sublabel: `${target.word} (${target.pos})`, isCorrect: true },
+        ...sibOpts, ...fillers,
+      ]);
+      const badge = isPlural ? '单复数变义陷阱' : isLyAdv ? '近形副词陷阱' : sibOpts.length > 0 ? '词性强绑定 · 英选中文' : '基础识别 · 英选中文';
+      return {
+        id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        type: qType === 'pos_trap_choice' ? 'pos_trap_choice' : 'en_to_zh_single',
+        level: isPlural || isLyAdv ? 3 : sibOpts.length > 0 ? 2 : 1,
+        modeGroup: 'choice', isMultiSelect: false, fromRevenge,
+        target, cluster, example, badgeText: badge,
+        promptTitle: `【${target.pos}】${target.word}`,
+        promptSubtitle: `${target.phonetic} · 严格对应词性与单复数形态选择释义`,
+        posConstraint: target.pos, options,
+        correctDisplayText: target.meaning_zh,
+        explanationZh: target.trap_note_zh || target.nuance_zh || `${target.word} (${target.pos}) 意为「${target.meaning_zh}」。`,
+      };
+    }
+
+    function gradeAnswer(q, selectedIds, typedAnswer, dataset, prevMastery) {
+      const clusterLexemes = q.cluster
+        ? dataset.lexemes.filter((l) => l.cluster_id === q.cluster.id)
+        : dataset.lexemes.filter((l) => l.base_word.toLowerCase() === q.target.base_word.toLowerCase());
+
+      if (q.modeGroup === 'choice') {
+        const correctIds = q.options.filter((o) => o.isCorrect).map((o) => o.id);
+        const chosenSet = new Set(selectedIds);
+        const exact = chosenSet.size === correctIds.length && correctIds.every((id) => chosenSet.has(id));
+        const userDisplay = q.options.filter((o) => chosenSet.has(o.id)).map((o) => o.label).join('、') || '（未作答）';
+        if (exact) {
+          return { status: 'perfect', headline: '完全正确', detailMessage: q.explanationZh, bestAnswerDisplay: q.correctDisplayText, userAnswerDisplay: userDisplay, cluster: q.cluster, clusterLexemes, prevMastery };
+        }
+        const wrongChosen = q.options.filter((o) => chosenSet.has(o.id) && !o.isCorrect);
+        const missed = q.options.filter((o) => !chosenSet.has(o.id) && o.isCorrect);
+        let diag = '选项判断失误', detail = q.explanationZh;
+        if (q.isMultiSelect) {
+          diag = wrongChosen.length === 0 && missed.length > 0 ? '多选漏选' : '多选错选/混选';
+          detail = missed.length > 0 && wrongChosen.length === 0 ? `漏选了：${missed.map((m) => m.label).join('、')}。${q.explanationZh}` : `${(wrongChosen[0] && wrongChosen[0].trapReason) || ''} ${q.explanationZh}`;
+        } else if (wrongChosen[0] && wrongChosen[0].trapReason) {
+          const r = wrongChosen[0].trapReason;
+          diag = r.includes('词性') ? '词性看错' : r.includes('单复数') ? '单复数变义混淆' : r.includes('-ly') ? '-ly 词缀陷阱' : r.includes('词形') || r.includes('近形') ? '近形词混淆' : '语境/释义混淆';
+          detail = `${r} ${q.explanationZh}`;
+        }
+        return { status: 'wrong', headline: '回答有误', detailMessage: detail, errorDiagnosis: diag, bestAnswerDisplay: q.correctDisplayText, userAnswerDisplay: userDisplay, cluster: q.cluster, clusterLexemes, prevMastery };
+      }
+
+      const norm = (typedAnswer || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      const best = (q.bestAnswers || []).map((x) => x.toLowerCase());
+      if (norm && best.includes(norm)) {
+        return { status: 'perfect', headline: '完全正确 · 语境精准', detailMessage: q.explanationZh, bestAnswerDisplay: q.correctDisplayText, userAnswerDisplay: typedAnswer.trim(), cluster: q.cluster, clusterLexemes, prevMastery };
+      }
+      const acc = (q.acceptableAnswers || []).find((a) => a.word.toLowerCase() === norm);
+      if (acc) {
+        return { status: 'suboptimal', headline: '算对但次优（已通过）', detailMessage: acc.explanation, bestAnswerDisplay: q.correctDisplayText, userAnswerDisplay: typedAnswer.trim(), cluster: q.cluster, clusterLexemes, prevMastery };
+      }
+      if (q.type === 'context_fill' && q.cluster && norm) {
+        const same = clusterLexemes.find((l) => l.id !== q.target.id && l.word.toLowerCase() === norm && l.pos === q.target.pos);
+        if (same) {
+          return { status: 'suboptimal', headline: '算对但次优（已通过）', detailMessage: `「${same.word}」意思相近（${same.nuance_zh || same.meaning_zh}），但当前语境用「${q.target.word}」更地道。`, bestAnswerDisplay: q.correctDisplayText, userAnswerDisplay: typedAnswer.trim(), cluster: q.cluster, clusterLexemes, prevMastery };
+        }
+      }
+      let diag = '词汇不匹配', detail = q.explanationZh;
+      const wrongPos = clusterLexemes.find((l) => l.word.toLowerCase() === norm && q.posConstraint && l.pos !== q.posConstraint);
+      const pluralMis = dataset.lexemes.find((l) => l.word.toLowerCase() === norm && l.base_word.toLowerCase() === q.target.base_word.toLowerCase() && l.word.toLowerCase() !== q.target.word.toLowerCase());
+      const minDist = best.length ? Math.min(...best.map((b) => levenshtein(norm, b))) : 99;
+      if (!norm) diag = '未填写答案';
+      else if (wrongPos) { diag = '词性不符'; detail = `你填写的「${wrongPos.word}」是 ${wrongPos.pos}（${wrongPos.meaning_zh}），而本题限定 ${q.posConstraint}。${q.explanationZh}`; }
+      else if (pluralMis) { diag = '单复数/词形混淆'; detail = `「${pluralMis.word}」意为「${pluralMis.meaning_zh}」，本题考的是「${q.target.word}」。${q.explanationZh}`; }
+      else if (minDist <= 2 && norm.length >= 3) { diag = '拼写错误'; detail = `拼写非常接近！正确拼写为「${q.correctDisplayText}」。${q.explanationZh}`; }
+      return { status: 'wrong', headline: '回答有误', detailMessage: detail, errorDiagnosis: diag, bestAnswerDisplay: q.correctDisplayText, userAnswerDisplay: typedAnswer.trim() || '（未作答）', cluster: q.cluster, clusterLexemes, prevMastery };
+    }
+
+    // =========================================================================
+    // 6. 应用状态与数据同步层
+    // =========================================================================
+    const state = {
+      tab: 'practice',
+      mode: 'adaptive',
+      dataset: SEED_DATASET,
+      vocabSource: 'seed',
+      syncSource: 'local',
+      user: null,
+      progressMap: {},
+      userState: createInitialState(),
+      question: null,
+      selectedIds: [],
+      typed: '',
+      grade: null,
+      recentIds: [],
+      clusterOpen: true,
+      lexQuery: '',
+      lexFilter: 'all',
+      modalOpen: false,
+      authMode: 'login',
+      authMsg: '',
+      authErr: '',
+      authLoading: false,
+      confirmReset: false,
+    };
+
+    async function loadAllData() {
+      const cfg = getSupabaseConfig();
+      const session = getStoredSession();
+      state.user = session && session.user ? session.user : null;
+
+      // 1. 尝试从 Supabase 拉取公共词库
+      if (cfg.ready) {
+        try {
+          const [clusters, lexemes, examples] = await Promise.all([
+            sbFetch('/rest/v1/concept_clusters?select=*'),
+            sbFetch('/rest/v1/lexemes?select=*'),
+            sbFetch('/rest/v1/examples?select=*'),
+          ]);
+          if (Array.isArray(lexemes) && lexemes.length > 0) {
+            state.dataset = { clusters: clusters || [], lexemes, examples: examples || [] };
+            state.vocabSource = 'supabase';
+          }
+        } catch (e) {
+          console.warn('云端词库读取失败，已回退内置种子库：', e.message);
+        }
+      }
+
+      // 2. 读取用户学习进度（已登录走云端，否则走 localStorage）
+      if (cfg.ready && state.user) {
+        try {
+          const [progs, states] = await Promise.all([
+            sbFetch(`/rest/v1/user_progress?user_id=eq.${state.user.id}&select=*`, { useUserToken: true }),
+            sbFetch(`/rest/v1/user_state?user_id=eq.${state.user.id}&select=*`, { useUserToken: true }),
+          ]);
+          const map = {};
+          for (const row of (progs || [])) map[row.lexeme_id] = row;
+          state.progressMap = map;
+          if (states && states.length > 0) {
+            state.userState = Object.assign(createInitialState(), states[0]);
+          } else {
+            state.userState = createInitialState();
+            await sbFetch('/rest/v1/user_state?on_conflict=user_id', {
+              method: 'POST', useUserToken: true,
+              headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+              body: Object.assign({ user_id: state.user.id }, state.userState),
+            });
+          }
+          state.syncSource = 'supabase';
+        } catch (e) {
+          console.warn('云端进度加载失败，切换本地模式：', e.message);
+          loadLocalData();
+        }
+      } else {
+        loadLocalData();
+      }
+
+      spawnNext();
+      render();
+    }
+
+    function loadLocalData() {
+      state.syncSource = 'local';
+      try { state.progressMap = JSON.parse(localStorage.getItem(LOCAL_PROG_KEY) || '{}'); } catch { state.progressMap = {}; }
+      try { state.userState = Object.assign(createInitialState(), JSON.parse(localStorage.getItem(LOCAL_STATE_KEY) || '{}')); } catch { state.userState = createInitialState(); }
+    }
+
+    async function persistOutcome(lexProg, nextUserState) {
+      const cfg = getSupabaseConfig();
+      if (cfg.ready && state.user) {
+        try {
+          await Promise.all([
+            sbFetch('/rest/v1/user_progress?on_conflict=user_id,lexeme_id', {
+              method: 'POST', useUserToken: true,
+              headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+              body: Object.assign({ user_id: state.user.id }, lexProg),
+            }),
+            sbFetch('/rest/v1/user_state?on_conflict=user_id', {
+              method: 'POST', useUserToken: true,
+              headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+              body: Object.assign({ user_id: state.user.id }, nextUserState),
+            }),
+          ]);
+          return;
+        } catch (e) {
+          console.warn('云端同步写入失败：', e.message);
+        }
+      }
+      try {
+        localStorage.setItem(LOCAL_PROG_KEY, JSON.stringify(state.progressMap));
+        localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(state.userState));
+      } catch {}
+    }
+
+    async function resetAllProgress() {
+      const fresh = createInitialState();
+      const cfg = getSupabaseConfig();
+      if (cfg.ready && state.user) {
+        try {
+          await sbFetch(`/rest/v1/user_progress?user_id=eq.${state.user.id}`, { method: 'DELETE', useUserToken: true });
+          await sbFetch('/rest/v1/user_state?on_conflict=user_id', {
+            method: 'POST', useUserToken: true,
+            headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+            body: Object.assign({ user_id: state.user.id }, fresh),
+          });
+        } catch {}
+      }
+      localStorage.removeItem(LOCAL_PROG_KEY);
+      localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(fresh));
+      state.progressMap = {};
+      state.userState = fresh;
+      state.recentIds = [];
+      state.confirmReset = false;
+      spawnNext();
+      render();
+    }
+
+    function spawnNext() {
+      state.question = generateNextQuestion(state.dataset, state.progressMap, state.userState, state.mode, state.recentIds);
+      state.selectedIds = [];
+      state.typed = '';
+      state.grade = null;
+      state.clusterOpen = true;
+    }
+
+    function submitCurrent() {
+      const q = state.question;
+      if (!q || state.grade) return;
+      const prevProg = state.progressMap[q.target.id];
+      const graded = gradeAnswer(q, state.selectedIds, state.typed, state.dataset, prevProg ? prevProg.mastery : 0);
+      const { updated, archivedNow, shouldRevenge } = applySrsReview(prevProg, q.target.id, graded.status, q.type);
+      const catUp = applyCatUpdate(state.userState, graded.status);
+      const nextQueue = updateRevengeQueue(catUp.revenge_queue, q.target.id, graded.status, q.type, graded.errorDiagnosis);
+      const nextState = Object.assign({}, catUp, { revenge_queue: nextQueue });
+
+      state.progressMap[q.target.id] = updated;
+      state.userState = nextState;
+      state.recentIds = [q.target.id, ...state.recentIds.filter((id) => id !== q.target.id)].slice(0, 8);
+      state.grade = Object.assign({}, graded, { newMastery: updated.mastery, archivedNow, pushedToRevenge: shouldRevenge });
+      persistOutcome(updated, nextState);
+      render();
+    }
+
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'en-US';
+        u.rate = 0.95;
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
+
+    // =========================================================================
+    // 7. 极简 DOM 渲染（白/灰/黑 + 单一低饱和雾霾蓝）
+    // =========================================================================
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderZhHighlight(text) {
+      return esc(text).replace(/(【[^】]+】)/g, '<span class="hl-word">$1</span>');
+    }
+
+    function render() {
+      const cfg = getSupabaseConfig();
+      const root = document.getElementById('app');
+      const lv = Number(state.userState.difficulty_level || 1.5);
+      const revLen = (state.userState.revenge_queue || []).length;
+
+      let mainHtml = '';
+      if (state.tab === 'practice' && state.question) {
+        mainHtml = renderPracticeView();
+      } else if (state.tab === 'lexicon') {
+        mainHtml = renderLexiconView();
+      } else {
+        mainHtml = renderStatsView();
+      }
+
+      root.innerHTML = `
+        <header class="header">
+          <div class="header-inner">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <button class="brand" data-action="tab" data-val="practice">
+                <span class="brand-logo">LC</span>
+                <div>
+                  <div class="brand-title">LexiContext</div>
+                  <div class="brand-sub">语境词辨</div>
+                </div>
+              </button>
+              <span class="lv-pill">
+                <strong class="mono" style="color:#18181b;">Lv.${lv.toFixed(1)}</strong>
+                <span style="color:#d4d4d8;">|</span>
+                <span>${getDifficultyLabel(lv).split(' ')[1]}</span>
+              </span>
+            </div>
+
+            <nav class="nav">
+              <button class="nav-btn ${state.tab === 'practice' ? 'active' : ''}" data-action="tab" data-val="practice">练习</button>
+              <button class="nav-btn ${state.tab === 'lexicon' ? 'active' : ''}" data-action="tab" data-val="lexicon">词簇</button>
+              <button class="nav-btn ${state.tab === 'stats' ? 'active' : ''}" data-action="tab" data-val="stats">
+                统计${revLen > 0 ? `<span class="badge-count">${revLen}</span>` : ''}
+              </button>
+            </nav>
+
+            <button class="account-btn ${state.user ? 'synced' : ''}" data-action="open-modal">
+              ${state.user ? '云同步 · ' + esc(state.user.email.split('@')[0]) : (cfg.ready ? '登录同步' : '本地 / 配置')}
+            </button>
+          </div>
+        </header>
+        <main class="main">${mainHtml}</main>
+        ${state.modalOpen ? renderModal(cfg) : ''}
+      `;
+
+      bindEvents();
+      if (state.tab === 'practice' && state.question && state.question.modeGroup === 'fill' && !state.grade && !state.modalOpen) {
+        const inp = document.getElementById('fill-input');
+        if (inp) inp.focus();
+      }
+    }
+
+    function renderPracticeView() {
+      const q = state.question;
+      const g = state.grade;
+      const answered = Boolean(g);
+      const canSpeak = q.type === 'en_to_zh_single' || q.type === 'pos_trap_choice' || q.type === 'sentence_context' || answered;
+
+      let promptHtml = '';
+      if (q.sentenceParts) {
+        const mid = q.type === 'context_fill'
+          ? `<span class="blank-slot mono">${esc(answered ? q.sentenceParts.highlight : (state.typed || '______'))}</span>`
+          : `<span class="hl-word">${esc(q.sentenceParts.highlight)}</span>`;
+        promptHtml = `
+          <p class="sentence-en">${esc(q.sentenceParts.before)}${mid}${esc(q.sentenceParts.after)}</p>
+          ${(q.type === 'context_fill' || answered) && q.example ? `<p class="sentence-zh">${renderZhHighlight(q.example.sentence_zh)}</p>` : ''}
+          ${q.promptSubtitle ? `<p class="prompt-sub">${esc(q.promptSubtitle)}</p>` : ''}
+        `;
+      } else {
+        promptHtml = `
+          <h1 class="prompt-title">${esc(q.promptTitle)}</h1>
+          ${q.promptSubtitle ? `<p class="prompt-sub">${esc(q.promptSubtitle)}</p>` : ''}
+        `;
+      }
+
+      let interactHtml = '';
+      if (q.modeGroup === 'choice') {
+        const opts = q.options.map((opt, idx) => {
+          const sel = state.selectedIds.includes(opt.id);
+          let cls = 'opt-btn';
+          if (!answered && sel) cls += ' selected';
+          else if (answered) cls += opt.isCorrect ? ' correct' : (sel ? ' wrong' : ' dim');
+          return `
+            <button type="button" class="${cls}" data-action="toggle-opt" data-val="${esc(opt.id)}" ${answered ? 'disabled' : ''}>
+              <span class="opt-left">
+                <span class="opt-idx mono">${idx + 1}</span>
+                <span>
+                  <div class="opt-label">${esc(opt.label)}</div>
+                  ${answered && opt.sublabel ? `<div class="opt-sub">${esc(opt.sublabel)}</div>` : ''}
+                </span>
+              </span>
+              ${q.isMultiSelect && !answered ? '<span class="checkbox-box"></span>' : ''}
+            </button>
+          `;
+        }).join('');
+        interactHtml = `
+          <div class="options-list">${opts}</div>
+          ${!answered ? `
+            <div class="card-footer">
+              <span class="hint-text">${q.isMultiSelect ? '多选题：选全所有正确答案后提交' : '点击选项或按数字键 1-4，Enter 确认'}</span>
+              <button class="btn-primary" data-action="submit" ${state.selectedIds.length === 0 ? 'disabled' : ''}>确认答案</button>
+            </div>
+          ` : ''}
+        `;
+      } else {
+        interactHtml = `
+          <form class="fill-form" id="fill-form">
+            <input id="fill-input" class="fill-input mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+              placeholder="输入英文单词（支持原形或句中正确变形）..." value="${esc(state.typed)}" ${answered ? 'disabled' : ''} />
+            ${!answered ? `<button type="submit" class="btn-primary" ${!state.typed.trim() ? 'disabled' : ''}>提交</button>` : ''}
+          </form>
+        `;
+      }
+
+      let feedbackHtml = '';
+      if (g) {
+        const notes = g.cluster && g.cluster.comparison_notes && g.cluster.comparison_notes.length > 0
+          ? g.cluster.comparison_notes.map((n) => `
+              <div class="cluster-item">
+                <div class="cluster-word"><strong class="mono">${esc(n.word)}</strong><span class="pos-chip mono">${esc(n.pos)}</span></div>
+                <div style="font-size:13px;color:#52525b;">${esc(n.nuance)}</div>
+              </div>
+            `).join('')
+          : (g.clusterLexemes.length > 1 ? g.clusterLexemes.map((l) => `
+              <div class="cluster-item">
+                <div class="cluster-word"><strong class="mono">${esc(l.word)}</strong><span class="pos-chip mono">${esc(l.pos)}</span></div>
+                <div style="font-size:13px;color:#52525b;"><strong>${esc(l.meaning_zh)}</strong>${l.nuance_zh ? ' — ' + esc(l.nuance_zh) : ''}</div>
+              </div>
+            `).join('') : '');
+
+        feedbackHtml = `
+          <div class="feedback ${g.status}">
+            <div class="fb-head">
+              <h3 class="fb-title">${esc(g.headline)}</h3>
+              ${g.errorDiagnosis ? `<span class="fb-pill">错因：${esc(g.errorDiagnosis)}</span>` : ''}
+              ${g.archivedNow ? `<span class="fb-pill">已掌握归档</span>` : ''}
+              ${g.pushedToRevenge ? `<span class="fb-pill">已入复仇队列（3~6题复考）</span>` : ''}
+            </div>
+            <div class="fb-meta">
+              <span>最佳答案：<strong class="mono" style="color:#18181b;">${esc(g.bestAnswerDisplay)}</strong></span>
+              ${g.status !== 'perfect' ? `<span>你的作答：<span class="mono">${esc(g.userAnswerDisplay)}</span></span>` : ''}
+              <span>熟练度：<span class="mono">${g.prevMastery} → ${g.newMastery} / 5</span></span>
+            </div>
+            <p class="fb-detail">${esc(g.detailMessage)}</p>
+            <div class="fb-actions">
+              <button class="btn-primary" data-action="next">下一题 →</button>
+            </div>
+          </div>
+          ${notes ? `
+            <div class="cluster-box">
+              <button class="cluster-head" data-action="toggle-cluster">
+                <div>
+                  <div class="cluster-title">${g.cluster ? '近义词网 / 辨析簇：' + esc(g.cluster.name_zh) : '同词根 / 词性对比'}</div>
+                  ${g.cluster ? `<div class="cluster-summary">${esc(g.cluster.summary_zh)}</div>` : ''}
+                </div>
+                <span style="font-size:12px;color:#a1a1aa;">${state.clusterOpen ? '收起' : '展开'}</span>
+              </button>
+              ${state.clusterOpen ? `<div class="cluster-list">${notes}</div>` : ''}
+            </div>
+          ` : ''}
+        `;
+      }
+
+      return `
+        <div class="toolbar">
+          <div class="mode-group">
+            <button class="mode-btn ${state.mode === 'adaptive' ? 'active' : ''}" data-action="mode" data-val="adaptive">自适应混合</button>
+            <button class="mode-btn ${state.mode === 'choice' ? 'active' : ''}" data-action="mode" data-val="choice">刷词选择题</button>
+            <button class="mode-btn ${state.mode === 'fill' ? 'active' : ''}" data-action="mode" data-val="fill">语境填空</button>
+          </div>
+          <div class="meta-info">
+            连对 <strong class="mono" style="color:#18181b;">${state.userState.streak_correct}</strong>
+            · 词库 <strong class="mono" style="color:#18181b;">${state.dataset.lexemes.length}</strong> 项${state.vocabSource === 'supabase' ? '（云端）' : '（内置）'}
+          </div>
+        </div>
+        <div class="card">
+          <div class="tag-row">
+            <div class="tags-left">
+              <span class="tag">${esc(q.badgeText)}</span>
+              <span class="tag-outline mono">Lv.${q.level}</span>
+              ${q.fromRevenge ? '<span class="tag-revenge">错题复仇</span>' : ''}
+            </div>
+            ${canSpeak ? `<button class="tts-btn" data-action="speak">朗读</button>` : ''}
+          </div>
+          <div class="prompt-area">${promptHtml}</div>
+          ${interactHtml}
+        </div>
+        ${feedbackHtml}
+      `;
+    }
+
+    function renderLexiconView() {
+      const q = state.lexQuery.trim().toLowerCase();
+      const f = state.lexFilter;
+      const trapLabel = { none: '常规', pos_bound: '词性绑定', plural_shift: '单复数变义', ly_adj: '-ly 形容词', ly_adv_shift: '-ly 副词变义', synonym_nuance: '近义辨析' };
+      const list = state.dataset.lexemes.filter((l) => {
+        if (f === 'ly_trap') { if (l.trap_type !== 'ly_adj' && l.trap_type !== 'ly_adv_shift') return false; }
+        else if (f !== 'all' && l.trap_type !== f) return false;
+        if (!q) return true;
+        return l.word.toLowerCase().includes(q) || l.meaning_zh.includes(q) || (l.trap_note_zh || '').includes(q);
+      });
+
+      const filters = [
+        ['all', '全部词项'], ['synonym_nuance', '近义词簇'],
+        ['pos_bound', '词性强绑定'], ['plural_shift', '单复数变义'], ['ly_trap', '-ly 陷阱'],
+      ];
+
+      return `
+        <div class="card" style="padding:16px;">
+          <input id="lex-search" class="search-input" type="text" placeholder="搜索英文单词、中文释义或陷阱解析..." value="${esc(state.lexQuery)}" />
+          <div class="filter-row">
+            <div class="filter-chips">
+              ${filters.map(([k, lb]) => `<button class="chip-btn ${f === k ? 'active' : ''}" data-action="lex-filter" data-val="${k}">${lb}</button>`).join('')}
+            </div>
+            <span class="meta-info">共 ${list.length} / ${state.dataset.lexemes.length} 项</span>
+          </div>
+        </div>
+        <div class="lex-list">
+          ${list.length === 0 ? '<div style="padding:32px;text-align:center;color:#a1a1aa;font-size:13px;">没有匹配的词项</div>' : list.map((l) => {
+            const p = state.progressMap[l.id];
+            return `
+              <div class="lex-row">
+                <div class="lex-top">
+                  <div>
+                    <strong class="mono" style="font-size:15px;">${esc(l.word)}</strong>
+                    <span class="pos-chip mono" style="margin-left:6px;">${esc(l.pos)}</span>
+                    <span class="mono" style="font-size:12px;color:#a1a1aa;margin-left:6px;">${esc(l.phonetic)}</span>
+                    <span style="font-size:14px;margin-left:8px;">${esc(l.meaning_zh)}</span>
+                  </div>
+                  <div style="display:flex;gap:6px;align-items:center;">
+                    <span class="tag" style="font-size:11px;">${trapLabel[l.trap_type] || '常规'}</span>
+                    <span class="pos-chip mono">${p && p.archived ? '已归档' : `熟练度 ${p ? p.mastery : 0}/5`}</span>
+                  </div>
+                </div>
+                ${(l.trap_note_zh || l.nuance_zh) ? `<div style="margin-top:6px;font-size:12px;color:#71717a;">${esc(l.trap_note_zh || l.nuance_zh)}</div>` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderStatsView() {
+      const st = state.userState;
+      const progs = Object.values(state.progressMap);
+      const archCount = progs.filter((p) => p.archived).length;
+      const acc = st.total_answered > 0 ? Math.round(((st.total_correct + st.total_suboptimal) / st.total_answered) * 100) : 0;
+      const buckets = [0, 1, 2, 3, 4, 5].map((lv) => ({ lv, cnt: progs.filter((p) => p.mastery === lv).length }));
+      const maxB = Math.max(1, ...buckets.map((b) => b.cnt));
+      const lexMap = new Map(state.dataset.lexemes.map((l) => [l.id, l]));
+
+      return `
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-label">当前 CAT 水位</div>
+            <div class="stat-val mono">Lv.${Number(st.difficulty_level || 1.5).toFixed(2)}</div>
+            <div class="stat-sub">${getDifficultyLabel(st.difficulty_level)}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">累计作答 / 通过率</div>
+            <div class="stat-val mono">${st.total_answered}</div>
+            <div class="stat-sub">通过率 ${acc}%</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">已学 / 总词项</div>
+            <div class="stat-val mono">${progs.length}<span style="font-size:13px;color:#a1a1aa;font-weight:400;"> / ${state.dataset.lexemes.length}</span></div>
+            <div class="stat-sub">已掌握归档 ${archCount} 项</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">当前连对 / 复仇队列</div>
+            <div class="stat-val mono">${st.streak_correct}</div>
+            <div class="stat-sub">待复仇 ${(st.revenge_queue || []).length} 项</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:14px;">
+          <div style="font-size:14px;font-weight:600;">SRS 熟练度分布（0 ~ 5）</div>
+          <div style="font-size:12px;color:#a1a1aa;margin-top:3px;">达到 5 级自动归档（复习间隔拉长至 90 天）。</div>
+          <div style="margin-top:12px;">
+            ${buckets.map((b) => `
+              <div class="bar-row">
+                <span class="mono" style="width:62px;color:#52525b;">Lv.${b.lv}${b.lv === 5 ? '(归档)' : ''}</span>
+                <div class="bar-track"><div class="bar-fill ${b.lv === 5 ? 'arch' : ''}" style="width:${(b.cnt / maxB) * 100}%"></div></div>
+                <span class="mono" style="width:28px;text-align:right;color:#52525b;">${b.cnt}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:14px;">
+          <div style="font-size:14px;font-weight:600;">短期复仇队列</div>
+          ${(st.revenge_queue || []).length === 0 ? '<div style="margin-top:8px;font-size:12px;color:#a1a1aa;">当前没有积压错题。答错词项会在 3~6 题内切换题型强制复考。</div>' : `
+            <div style="margin-top:10px;">
+              ${st.revenge_queue.map((item) => {
+                const l = lexMap.get(item.lexemeId);
+                if (!l) return '';
+                return `
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f4f4f5;font-size:13px;">
+                    <div><strong class="mono">${esc(l.word)}</strong> <span class="pos-chip mono">${esc(l.pos)}</span> <span style="color:#71717a;margin-left:4px;">${esc(l.meaning_zh)}</span></div>
+                    <span class="pos-chip mono">${item.dueAfter <= 0 ? '下题必出' : item.dueAfter + ' 题后复考'}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <div style="font-size:14px;font-weight:600;">重置学习进度</div>
+            <div style="font-size:12px;color:#a1a1aa;margin-top:2px;">清空当前账号的熟练度与复仇队列，CAT 重置为 1.50。</div>
+          </div>
+          ${!state.confirmReset
+            ? '<button class="btn-secondary" data-action="ask-reset">重置进度</button>'
+            : `<div style="display:flex;gap:8px;"><button class="btn-primary" style="background:#9b3b3b;padding:7px 12px;font-size:12px;" data-action="do-reset">确认清空</button><button class="btn-secondary" data-action="cancel-reset">取消</button></div>`
+          }
+        </div>
+      `;
+    }
+
+    function renderModal(cfg) {
+      return `
+        <div class="modal-backdrop" id="modal-backdrop">
+          <div class="modal">
+            <div class="modal-head">
+              <h2 class="modal-title">${state.user ? '云端账号状态' : (cfg.ready ? (state.authMode === 'login' ? '账号登录' : '注册新账号') : '配置 Supabase 云同步')}</h2>
+              <button class="tts-btn" data-action="close-modal">✕</button>
+            </div>
+            ${state.user ? `
+              <p style="font-size:13px;color:#52525b;margin:12px 0 0;">当前登录：<strong class="mono">${esc(state.user.email)}</strong></p>
+              <p style="font-size:12px;color:#a1a1aa;margin:6px 0 16px;">你的熟练度、复仇队列和 CAT 难度水位已自动同步到 Supabase。</p>
+              <button class="btn-primary" style="width:100%;" data-action="signout">退出登录</button>
+            ` : (cfg.ready ? `
+              <form id="auth-form">
+                <p style="font-size:12px;color:#71717a;margin:8px 0 0;">已连接 Supabase，登录后自动多设备同步进度。</p>
+                <div class="field"><label>邮箱</label><input id="auth-email" type="email" required placeholder="you@example.com" /></div>
+                <div class="field"><label>密码（至少 6 位）</label><input id="auth-pass" type="password" required minlength="6" placeholder="••••••" /></div>
+                ${state.authErr ? `<div class="msg-box err">${esc(state.authErr)}</div>` : ''}
+                ${state.authMsg ? `<div class="msg-box ok">${esc(state.authMsg)}</div>` : ''}
+                <button type="submit" class="btn-primary" style="width:100%;margin-top:14px;" ${state.authLoading ? 'disabled' : ''}>${state.authLoading ? '处理中...' : (state.authMode === 'login' ? '登录' : '创建账号')}</button>
+              </form>
+              <div style="margin-top:12px;display:flex;justify-content:space-between;">
+                <button class="link-btn" data-action="switch-auth">${state.authMode === 'login' ? '没有账号？注册一个' : '已有账号？直接登录'}</button>
+                <button class="link-btn" data-action="close-modal">先本地试玩</button>
+              </div>
+            ` : `
+              <form id="cfg-form">
+                <p style="font-size:12px;color:#71717a;margin:8px 0 0;">填入你的 Supabase URL 与公开的 Publishable Key（<span class="mono">sb_publishable_...</span>）即可开启多账号云同步；不填也可继续本地使用。</p>
+                <div class="field"><label>Project URL</label><input id="cfg-url" type="url" required value="${esc(cfg.url || DEFAULT_SUPABASE_URL)}" /></div>
+                <div class="field"><label>Publishable Key</label><input id="cfg-key" type="text" required placeholder="sb_publishable_..." value="${esc(cfg.key)}" /></div>
+                <button type="submit" class="btn-primary" style="width:100%;margin-top:14px;">保存并连接云端</button>
+              </form>
+            `)}
+          </div>
+        </div>
+      `;
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('[data-action]').forEach((el) => {
+        el.addEventListener('click', async () => {
+          const act = el.getAttribute('data-action');
+          const val = el.getAttribute('data-val');
+          if (act === 'tab') { state.tab = val; render(); }
+          else if (act === 'mode') { state.mode = val; spawnNext(); render(); }
+          else if (act === 'toggle-opt') {
+            if (state.grade) return;
+            if (state.question.isMultiSelect) {
+              state.selectedIds = state.selectedIds.includes(val) ? state.selectedIds.filter((x) => x !== val) : [...state.selectedIds, val];
+            } else {
+              state.selectedIds = [val];
+            }
+            render();
+          }
+          else if (act === 'submit') submitCurrent();
+          else if (act === 'next') { spawnNext(); render(); }
+          else if (act === 'toggle-cluster') { state.clusterOpen = !state.clusterOpen; render(); }
+          else if (act === 'speak') {
+            const q = state.question;
+            speakText(q.sentenceParts ? q.sentenceParts.before + q.sentenceParts.highlight + q.sentenceParts.after : q.target.word);
+          }
+          else if (act === 'lex-filter') { state.lexFilter = val; render(); }
+          else if (act === 'open-modal') { state.modalOpen = true; state.authErr = ''; state.authMsg = ''; render(); }
+          else if (act === 'close-modal') { state.modalOpen = false; render(); }
+          else if (act === 'switch-auth') { state.authMode = state.authMode === 'login' ? 'signup' : 'login'; state.authErr = ''; state.authMsg = ''; render(); }
+          else if (act === 'signout') { await sbSignOut(); state.user = null; state.modalOpen = false; await loadAllData(); }
+          else if (act === 'ask-reset') { state.confirmReset = true; render(); }
+          else if (act === 'cancel-reset') { state.confirmReset = false; render(); }
+          else if (act === 'do-reset') { await resetAllProgress(); }
+        });
+      });
+
+      const fillInput = document.getElementById('fill-input');
+      if (fillInput) {
+        fillInput.addEventListener('input', (e) => {
+          state.typed = e.target.value;
+          const btn = document.querySelector('#fill-form button[type="submit"]');
+          if (btn) btn.disabled = !state.typed.trim();
+          const slot = document.querySelector('.blank-slot');
+          if (slot && !state.grade) slot.textContent = state.typed || '______';
+        });
+      }
+      const fillForm = document.getElementById('fill-form');
+      if (fillForm) {
+        fillForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (!state.grade) submitCurrent();
+          else { spawnNext(); render(); }
+        });
+      }
+
+      const lexSearch = document.getElementById('lex-search');
+      if (lexSearch) {
+        lexSearch.addEventListener('input', (e) => {
+          state.lexQuery = e.target.value;
+          const pos = e.target.selectionStart;
+          render();
+          const again = document.getElementById('lex-search');
+          if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+        });
+      }
+
+      const authForm = document.getElementById('auth-form');
+      if (authForm) {
+        authForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const email = document.getElementById('auth-email').value.trim();
+          const pass = document.getElementById('auth-pass').value;
+          state.authLoading = true; state.authErr = ''; state.authMsg = ''; render();
+          try {
+            if (state.authMode === 'login') {
+              await sbSignIn(email, pass);
+              state.modalOpen = false;
+              state.authLoading = false;
+              await loadAllData();
+            } else {
+              const res = await sbSignUp(email, pass);
+              state.authLoading = false;
+              if (res && res.access_token) {
+                state.modalOpen = false;
+                await loadAllData();
+              } else {
+                state.authMsg = '注册成功！如开启了邮箱验证请查收邮件，未开启请直接切换登录。';
+                state.authMode = 'login';
+                render();
+              }
+            }
+          } catch (err) {
+            state.authLoading = false;
+            state.authErr = err.message || '请求失败，请检查账号或网络';
+            render();
+          }
+        });
+      }
+
+      const cfgForm = document.getElementById('cfg-form');
+      if (cfgForm) {
+        cfgForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const url = document.getElementById('cfg-url').value;
+          const key = document.getElementById('cfg-key').value;
+          saveCustomSupabaseConfig(url, key);
+          state.authMode = 'login';
+          await loadAllData();
+        });
+      }
+    }
+
+    // 桌面端快捷键：1-5 选选项，Enter 提交或下一题
+    window.addEventListener('keydown', (e) => {
+      if (state.modalOpen || state.tab !== 'practice' || !state.question) return;
+      const inInput = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
+      if (e.key === 'Enter') {
+        if (state.grade) { e.preventDefault(); spawnNext(); render(); }
+        else if (state.question.modeGroup === 'choice' && state.selectedIds.length > 0) { e.preventDefault(); submitCurrent(); }
+        return;
+      }
+      if (!inInput && !state.grade && state.question.modeGroup === 'choice') {
+        const idx = Number(e.key) - 1;
+        if (idx >= 0 && idx < state.question.options.length) {
+          e.preventDefault();
+          const optId = state.question.options[idx].id;
+          if (state.question.isMultiSelect) {
+            state.selectedIds = state.selectedIds.includes(optId) ? state.selectedIds.filter((x) => x !== optId) : [...state.selectedIds, optId];
+          } else {
+            state.selectedIds = [optId];
+          }
+          render();
+        }
+      }
+    });
+
+    loadAllData();
+  </script>
+</body>
+</html>
