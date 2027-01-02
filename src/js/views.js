@@ -182,14 +182,13 @@ function renderPracticeView(state) {
           <span>连对 <strong class="mono" style="color:#18181b;">${state.userState.streak_correct}</strong></span>
         </span>
       </div>
-      <button
-        type="button"
-        class="top-next-btn ${answered ? 'ready' : ''}"
-        data-action="skip-or-next"
-        title="${answered ? '进入下一题' : '跳过本题（不计入学习数据）'}"
-      >
-        ${answered ? '下一题 →' : '跳过 →'}
-      </button>
+      ${
+        !answered
+          ? `<button type="button" class="top-next-btn" data-action="skip-or-next" title="跳过本题（不计入学习数据）">跳过 →</button>`
+          : state.showExplanation
+            ? `<button type="button" class="top-next-btn ready" data-action="skip-or-next" title="进入下一题">下一题 →</button>`
+            : ''
+      }
     </div>
   `;
 
@@ -291,12 +290,15 @@ function renderPracticeView(state) {
     : '';
   const postAnswerBar = answered
     ? `
-      <div class="post-answer-bar ${g.status}">
-        <div class="post-status">
-          <span class="post-status-title">${g.status === 'perfect' ? '✓ ' : g.status === 'suboptimal' ? '○ ' : '✕ '}${esc(g.headline)}</span>
+      <div class="post-answer-row">
+        <div class="post-left-box ${g.status}">
+          <div class="post-left-top">
+            <span class="post-status-title">${g.status === 'perfect' ? '✓ ' : g.status === 'suboptimal' ? '○ ' : '✕ '}${esc(g.headline)}</span>
+            <button type="button" class="view-explain-btn" data-action="view-explain">查看解析</button>
+          </div>
           <span class="post-status-sub mono">${masteryText}${g.errorDiagnosis ? ' · ' + esc(g.errorDiagnosis) : ''}</span>
         </div>
-        <button type="button" class="view-explain-btn" data-action="view-explain">查看解析</button>
+        <button type="button" class="post-next-btn" data-action="skip-or-next">下一题 →</button>
       </div>
     `
     : '';
