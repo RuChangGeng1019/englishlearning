@@ -635,46 +635,55 @@ input {
   background: #18181b;
 }
 
-/* Post-Answer Compact Action Bar (Right below the 4th option) */
-.post-answer-bar {
+/* Post-Answer Split Action Bar (Left: status + 查看解析, Right: 下一题) */
+.post-answer-row {
   margin-top: 14px;
-  padding: 10px 12px;
-  border-radius: 9px;
-  border: 1px solid var(--border);
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: stretch;
   gap: 10px;
 }
 
-.post-answer-bar.perfect {
+.post-left-box {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.post-left-box.perfect {
   background: var(--ok-bg);
   border-color: var(--ok-border);
   color: var(--ok-text);
 }
 
-.post-answer-bar.suboptimal {
+.post-left-box.suboptimal {
   background: var(--warn-bg);
   border-color: var(--warn-border);
   color: var(--warn-text);
 }
 
-.post-answer-bar.wrong {
+.post-left-box.wrong {
   background: var(--err-bg);
   border-color: var(--err-border);
   color: var(--err-text);
 }
 
-.post-status {
+.post-left-top {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .post-status-title {
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .post-status-sub {
@@ -684,12 +693,12 @@ input {
 
 .view-explain-btn {
   border: 1px solid currentColor;
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.88);
   color: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
-  padding: 7px 14px;
-  border-radius: 8px;
+  padding: 4px 10px;
+  border-radius: 7px;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
@@ -701,6 +710,32 @@ input {
 }
 
 .view-explain-btn:active {
+  transform: scale(0.96);
+}
+
+.post-next-btn {
+  border: none;
+  background: #18181b;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 18px;
+  min-width: 96px;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s, transform 0.1s;
+}
+
+.post-next-btn:hover {
+  background: #27272a;
+}
+
+.post-next-btn:active {
   transform: scale(0.96);
 }
 
