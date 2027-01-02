@@ -284,7 +284,11 @@ function renderPracticeView(state) {
     `;
   }
 
-  const masteryText = q.target.id ? `熟练度 ${g.prevMastery} → ${g.newMastery} / 5` : '配套精选习题';
+  const masteryText = answered
+    ? q.target.id
+      ? `熟练度 ${g.prevMastery} → ${g.newMastery} / 5`
+      : '配套精选习题'
+    : '';
   const postAnswerBar = answered
     ? `
       <div class="post-answer-bar ${g.status}">
