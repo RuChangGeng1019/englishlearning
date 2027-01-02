@@ -211,7 +211,7 @@ function renderPracticeView(state) {
       : `<span class="hl-word">${esc(q.sentenceParts.highlight)}</span>`;
     promptHtml = `
       <p class="sentence-en">${esc(q.sentenceParts.before)}${mid}${esc(q.sentenceParts.after)}</p>
-      ${(q.type === 'context_fill' || answered) && q.example ? `<p class="sentence-zh">${renderZhHighlight(q.example.sentence_zh)}</p>` : ''}
+      ${(q.type === 'context_fill' || answered) && (q.sentenceZh || (q.example && q.example.sentence_zh)) ? `<p class="sentence-zh">${renderZhHighlight(q.sentenceZh || q.example.sentence_zh)}</p>` : ''}
       ${q.promptSubtitle ? `<p class="prompt-sub">${esc(q.promptSubtitle)}</p>` : ''}
     `;
   } else {
@@ -347,12 +347,18 @@ function renderExplanationCard(q, g) {
             .join('')
         : '';
 
-  const exampleHtml = q.example
+  const explainEn = q.example
+    ? q.example.sentence_en.replace('{{target}}', q.example.target_surface)
+    : q.sentenceParts
+      ? q.sentenceParts.before + q.sentenceParts.highlight + q.sentenceParts.after
+      : '';
+  const explainZh = (q.example && q.example.sentence_zh) || q.sentenceZh || '';
+  const exampleHtml = explainEn
     ? `
       <div class="explain-example">
         <div style="font-size:11px;color:#a1a1aa;margin-bottom:4px;">语境例句</div>
-        <div style="font-size:14px;color:#18181b;font-weight:500;">${esc(q.example.sentence_en.replace('{{target}}', q.example.target_surface))}</div>
-        <div style="font-size:13px;color:#52525b;margin-top:4px;">${renderZhHighlight(q.example.sentence_zh)}</div>
+        <div style="font-size:14px;color:#18181b;font-weight:500;">${esc(explainEn)}</div>
+        ${explainZh ? `<div style="font-size:13px;color:#52525b;margin-top:4px;">${renderZhHighlight(explainZh)}</div>` : ''}
       </div>
     `
     : '';

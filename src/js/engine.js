@@ -206,10 +206,12 @@ function buildExerciseQuestion(ex, lexemeMap, clusterMap) {
 
   if (ex.type === 'mcq' && Array.isArray(ex.options) && ex.options.length >= 2) {
     const ansLower = (ex.answer || '').trim().toLowerCase();
+    const optMeanings = ex.option_meanings || {};
     const options = shuffle(
       ex.options.map((opt, idx) => ({
         id: `${ex.id}_opt_${idx}`,
         label: opt,
+        sublabel: optMeanings[opt] || '',
         isCorrect: opt.trim().toLowerCase() === ansLower,
       }))
     );
@@ -228,6 +230,7 @@ function buildExerciseQuestion(ex, lexemeMap, clusterMap) {
       promptTitle: '',
       promptSubtitle: '结合句子语境选出最贴切的词汇',
       sentenceParts: splitSentence(ex.prompt, ex.answer),
+      sentenceZh: ex.translation_zh || '',
       isBlankSentence: true,
       options,
       correctDisplayText: ex.answer,
@@ -273,6 +276,7 @@ function buildExerciseQuestion(ex, lexemeMap, clusterMap) {
     promptTitle: '',
     promptSubtitle: subMap[ex.type] || '结合语境填写正确答案',
     sentenceParts: splitSentence(ex.prompt, ex.answer),
+    sentenceZh: ex.translation_zh || '',
     isBlankSentence: true,
     bestAnswers,
     acceptableAnswers,
@@ -617,10 +621,11 @@ export function generateNextQuestion(
       dists.push({ lex: f, reason: `干扰项为 ${f.word} (${f.pos}) 的词义。` });
     }
     const options = shuffle([
-      { id: target.id, label: `【${target.pos}】${target.meaning_zh}`, isCorrect: true },
+      { id: target.id, label: `【${target.pos}】${target.meaning_zh}`, sublabel: `${target.word} (${target.pos})`, isCorrect: true },
       ...dists.slice(0, 3).map((d) => ({
         id: d.lex.id,
         label: `【${d.lex.pos}】${d.lex.meaning_zh}`,
+        sublabel: `${d.lex.word} (${d.lex.pos})`,
         isCorrect: false,
         trapReason: d.reason,
       })),
@@ -936,6 +941,35 @@ export function gradeAnswer(q, selectedIds, typedAnswer, dataset, prevMastery) {
         clusterLexemes,
         prevMastery,
       };
+    }
+  }
+  // 全词库自动语义重合容错：如考【v.】保护填 preserve，或同词性核心中文释义一致，判 🟡 通过而非判错
+  if (norm && q.target && q.target.meaning_zh) {
+    const splitZh = (s) =>
+      String(s || '')
+        .split(/[；;，,、/（）()\[\]【】\s]+/)
+        .map((t) => t.trim().replace(/[的地理了]$/, ''))
+        .filter((t) => t.length >= 2);
+    const targetTokens = new Set(splitZh(q.target.meaning_zh));
+    if (targetTokens.size > 0) {
+      const matched = dataset.lexemes.find((l) => {
+        if (l.word.toLowerCase() !== norm) return false;
+        if (q.posConstraint && l.pos !== q.posConstraint) return false;
+        const lTokens = splitZh(l.meaning_zh);
+        return lTokens.some((t) => targetTokens.has(t));
+      });
+      if (matched) {
+        return {
+          status: 'suboptimal',
+          headline: '算对但次优（已通过）',
+          detailMessage: `你填写的「${matched.word} (${matched.pos} ${matched.meaning_zh})」与本题目标词「${q.target.word} (${q.target.pos} ${q.target.meaning_zh})」词义相近，已判定通过！`,
+          bestAnswerDisplay: q.correctDisplayText,
+          userAnswerDisplay: typedAnswer.trim(),
+          cluster: q.cluster,
+          clusterLexemes,
+          prevMastery,
+        };
+      }
     }
   }
   let diag = '词汇不匹配';
